@@ -62,3 +62,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-10T21:52Z | 1ac9953. Non-root uids 999/1000; PORT honoured (9090/9091); stack healthy in 12s; :3000 shows 'Backend: up'.
 - Decisions made (and why): the backend image runs only compile/package goals instead of `package -DskipTests`, which CLAUDE.md forbids; tests already run in the gate and will need Docker from F05. Healthchecks avoid adding curl to the images (bash /dev/tcp, node fetch). The api port isn't published so it never clashes with a local spring-boot:run on 8080. Dev Postgres credentials (streakly/streakly) are in docker-compose.yml on purpose: local only.
 - Next: F04 if docs/gcp-setup.md steps 1-5 are done; otherwise mark F04 blocked and do F05
+
+## Session 5 — 2026-12-11 — F04 Deploy hello-world to Cloud Run
+- Outcome: done
+- What changed: images built locally for linux/amd64, tagged 7b45929 and pushed to Artifact Registry; streakly-api deployed (512Mi, cpu-boost, 0–2 instances), then streakly-web with NUXT_API_BASE set to the API URL. docs/deploy.md written (PowerShell 5.1): build, push, deploy, verify, rollback, take-down, deploy log.
+- Tests added: none in code (deployment feature); verified against the live services (see evidence).
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-10T22:04Z | 7b45929. Live: web /api/health -> UP, page shows 'Backend: up'; api cpu-boost true, 512Mi.
+- Decisions made (and why): prerequisites checked read-only first (auth, project, billing, APIs, AR repo, docker helper, org policy allows allUsers). Images built locally instead of Cloud Build (free, same Dockerfiles as the gate). Both services public: the web must be, and a private API would need ID tokens in the proxy — logged as an open point. Default compute service account until F11. gcloud wasn't on this session's PATH (installed after the app started), so it was called by full path; the user's saved PROJECT_ID/REGION were read from the user environment.
+- Next: F05

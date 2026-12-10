@@ -75,7 +75,7 @@
       "depends_on": [
         "F03"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": true,
       "human_prerequisite": "Steps 1-5 of docs/gcp-setup.md are done (project, billing, APIs, Artifact Registry, gcloud auth). The user approves each deploy command.",
       "description": "Push both images to Artifact Registry and deploy streakly-api first, then streakly-web with NUXT_API_BASE set to the api URL. No database yet. Deploying this early surfaces permission and billing problems before they block real work.",
@@ -88,7 +88,8 @@
       "verification": [
         "curl -fsS \"$(gcloud run services describe streakly-web --region $REGION --format='value(status.url)')/api/health\""
       ],
-      "notes": "If this is blocked on GCP set-up, mark it blocked and continue with F05; nothing local depends on it."
+      "notes": "If this is blocked on GCP set-up, mark it blocked and continue with F05; nothing local depends on it. Deployed 2026-12-11 from 7b45929 with images built locally (linux/amd64) and pushed to europe-west1-docker.pkg.dev/<project>/streakly. Both services are public (--allow-unauthenticated), min 0 / max 2 instances, default compute service account until F11. Web URL https://streakly-web-osfsbtkmyq-ew.a.run.app, API URL https://streakly-api-osfsbtkmyq-ew.a.run.app.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-10T22:04Z | 7b45929. Verification command (Git Bash, REGION=europe-west1) -> {\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}, exit 0. Web page contains 'Backend: up'. streakly-api describe: startup-cpu-boost true, memory 512Mi, cpu 1, maxScale 2. Images: streakly-api:7b45929 (revision streakly-api-00001-kn6), streakly-web:7b45929 (revision streakly-web-00001-xw7). docs/deploy.md: all 8 PowerShell blocks parse in 5.1; the variables, verify and settings blocks were run and print UP / True / true, 512Mi, ...:7b45929."
     },
     {
       "id": "F05",
