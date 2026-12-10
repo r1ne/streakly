@@ -53,3 +53,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend | not built yet: images e2e | 2026-12-10T21:44Z | ddfde92. Built server against :8080 shows 'Backend: up'; against an unreachable port shows 'Backend: down' with /api/health 502 and no crash; POST forwarded (Spring 405).
 - Decisions made (and why): TypeScript 6.0.3, not 7.x: npm resolved the newest version the dependency tree's peers allow. Playwright not installed yet (F10 adds it with the specs); the test:e2e script exists now as F02 requires. Vitest split into a plain-Node "unit" project and a "nuxt" project for components. Verified with the production build (`node .output/server/index.mjs`) rather than the dev server, since that is what ships.
 - Next: F03
+
+## Session 4 — 2026-12-11 — F03 Containerize both apps
+- Outcome: done
+- What changed: backend/Dockerfile (temurin 25 JDK build, 25 JRE runtime, user app), frontend/Dockerfile (node:24-slim build and runtime, .output only, user node), .dockerignore in each, docker-compose.yml (db always on with pg_isready healthcheck and a db-data volume; api and web under the app profile with healthchecks; web depends on api healthy), AGENTS.md command note.
+- Tests added: none in code (packaging feature); verified by builds, container checks and the compose stack (see evidence).
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-10T21:52Z | 1ac9953. Non-root uids 999/1000; PORT honoured (9090/9091); stack healthy in 12s; :3000 shows 'Backend: up'.
+- Decisions made (and why): the backend image runs only compile/package goals instead of `package -DskipTests`, which CLAUDE.md forbids; tests already run in the gate and will need Docker from F05. Healthchecks avoid adding curl to the images (bash /dev/tcp, node fetch). The api port isn't published so it never clashes with a local spring-boot:run on 8080. Dev Postgres credentials (streakly/streakly) are in docker-compose.yml on purpose: local only.
+- Next: F04 if docs/gcp-setup.md steps 1-5 are done; otherwise mark F04 blocked and do F05

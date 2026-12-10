@@ -52,7 +52,7 @@
       "depends_on": [
         "F02"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Multi-stage Dockerfiles: backend (JDK 25 build stage, JRE 25 runtime, non-root, honours PORT) and frontend (Node 24 build, .output/ runtime, non-root, honours PORT). Add docker-compose.yml with db always on and api + web under the 'app' profile, with healthchecks so 'up --wait' works. The api and web services use image names streakly-api:local and streakly-web:local plus a build section.",
       "acceptance": [
@@ -65,7 +65,8 @@
         "./init.sh",
         "docker compose --profile app up -d --wait && curl -fsS http://localhost:3000/api/health && docker compose --profile app down"
       ],
-      "notes": "Images must be linux/amd64 for Cloud Run. On Apple Silicon, build with --platform linux/amd64 when pushing (F04)."
+      "notes": "Images must be linux/amd64 for Cloud Run. On Apple Silicon, build with --platform linux/amd64 when pushing (F04). Backend image builds the jar with resources:resources compiler:compile jar:jar spring-boot:repackage (no test phase, no -DskipTests; tests run in init.sh step 2). JRE and node:24-slim images have no curl, so healthchecks use bash /dev/tcp (api) and node fetch (web). api is not published on the host; web reaches it as http://api:8080.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-10T21:52Z | 1ac9953. Non-root: streakly-api:local runs as app (uid 999), streakly-web:local as node (uid 1000). PORT: api with PORT=9090 -> 'Tomcat started on port 9090'; web with PORT=9091 -> 'Listening on http://[::]:9091'. Build context: web 460kB, api 806B (node_modules/target/.nuxt excluded). docker compose --profile app up -d --wait -> db, api, web healthy in 12s; curl localhost:3000/api/health -> {\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}; page shows 'Backend: up'. Feature verification command (up --wait && curl && down) exit 0."
     },
     {
       "id": "F04",

@@ -1,0 +1,74 @@
+# Local stack.
+#   docker compose up -d db                     Postgres only (for ./mvnw spring-boot:run)
+#   docker compose --profile app up -d --wait   db + api + web, waits until all are healthy
+#   docker compose --profile app down
+name: streakly
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      # Local development only; production credentials live in Secret Manager.
+      POSTGRES_DB: streakly
+      POSTGRES_USER: streakly
+      POSTGRES_PASSWORD: streakly
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U streakly -d streakly"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    profiles: ["app"]
+    build: ./backend
+    image: streakly-api:local
+    environment:
+      PORT: "8080"
+    # Not published on the host: web reaches it as http://api:8080, and host port
+    # 8080 stays free for a local ./mvnw spring-boot:run.
+    expose:
+      - "8080"
+    healthcheck:
+      # The JRE image has no curl or wget; bash's /dev/tcp does a plain HTTP GET.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 &&
+          printf 'GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          grep -q '"status":"UP"' <&3
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+
+  web:
+    profiles: ["app"]
+    build: ./frontend
+    image: streakly-web:local
+    environment:
+      PORT: "3000"
+      NUXT_API_BASE: http://api:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  db-data:

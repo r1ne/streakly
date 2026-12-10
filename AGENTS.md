@@ -97,7 +97,7 @@ docker compose up -d db                        # local Postgres on :5432
 (cd frontend && npm run dev)                   # UI on :3000, NUXT_API_BASE=http://localhost:8080
 (cd backend && ./mvnw verify)                  # format check + unit + integration tests
 (cd frontend && npm run lint && npm run typecheck && npm run test:unit)
-docker compose --profile app up -d --wait      # full stack in containers
+docker compose --profile app up -d --wait      # full stack in containers (web on :3000; api not published, web reaches it as http://api:8080)
 (cd frontend && npx playwright test)           # e2e against http://localhost:3000
 ./init.sh                                      # full gate
 ```
