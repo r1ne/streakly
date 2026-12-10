@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: streakly-api
+
+server:
+  # Cloud Run injects PORT; locally the API runs on 8080.
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

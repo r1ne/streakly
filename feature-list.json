@@ -7,7 +7,7 @@
       "title": "Backend skeleton and quality gate",
       "layer": "backend+qa",
       "depends_on": [],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Generate a Spring Boot 4.1.x / Java 25 / Maven project in backend/ with web, actuator and validation starters. Add Spotless (google-java-format) bound to the verify phase. Add .gitignore entries.",
       "acceptance": [
@@ -19,7 +19,8 @@
       "verification": [
         "./init.sh"
       ],
-      "notes": "No database yet. Exclude DataSource auto-configuration until F05 if a DB starter sneaks in."
+      "notes": "No database yet. Exclude DataSource auto-configuration until F05 if a DB starter sneaks in. Generated from start.spring.io: Boot 4.1.3, Java 25, Maven wrapper 3.3.4 (only-script, Maven 3.10.2), package dev.streakly. Spotless 3.12.0 + google-java-format 2.0.0 runs on JDK 25 without .mvn/jvm.config.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend | not built yet: frontend images e2e | 2026-12-10T21:31Z | dddd8df. ./mvnw verify: HealthEndpointTest Tests run: 1, Failures: 0; spotless:check (spotless-check) in verify; BUILD SUCCESS. Spotless negative check: unindented main() in StreaklyApiApplication -> verify exit 1 'spotless-check ... had format violations'; restored -> exit 0. ./mvnw spring-boot:run + curl localhost:8080/actuator/health -> {\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}."
     },
     {
       "id": "F02",
