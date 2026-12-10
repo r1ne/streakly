@@ -1,0 +1,46 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(gcloud * deploy*)",
+      "Bash(gcloud * create*)",
+      "Bash(gcloud * delete*)",
+      "Bash(gcloud * update*)",
+      "Bash(gcloud * patch*)",
+      "Bash(gcloud * add-iam-policy-binding*)",
+      "Bash(gcloud * remove-iam-policy-binding*)",
+      "Bash(gcloud * set-iam-policy*)",
+      "Bash(gcloud * update-traffic*)",
+      "Bash(gcloud builds submit*)",
+      "Bash(docker push*)",
+      "Bash(git push*)",
+      "PowerShell(gcloud * deploy*)",
+      "PowerShell(gcloud * create*)",
+      "PowerShell(gcloud * delete*)",
+      "PowerShell(gcloud * update*)",
+      "PowerShell(gcloud * patch*)",
+      "PowerShell(gcloud * add-iam-policy-binding*)",
+      "PowerShell(gcloud * remove-iam-policy-binding*)",
+      "PowerShell(gcloud * set-iam-policy*)",
+      "PowerShell(gcloud * update-traffic*)",
+      "PowerShell(gcloud builds submit*)",
+      "PowerShell(docker push*)",
+      "PowerShell(git push*)"
+    ],
+    "deny": [
+      "Bash(*--no-verify*)",
+      "Bash(*-DskipTests*)",
+      "Bash(*-Dmaven.test.skip*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "PowerShell(*--no-verify*)",
+      "PowerShell(*-DskipTests*)",
+      "PowerShell(*-Dmaven.test.skip*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)"
+    ]
+  }
+}

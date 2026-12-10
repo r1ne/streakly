@@ -1,0 +1,280 @@
+{
+  "project": "streakly",
+  "rules": "Work on the first 'todo' feature whose depends_on are all 'done' (a 'blocked' feature does not count as done). Mark 'done' only after every verification command and ./init.sh pass (PASSED, not PARTIAL). A 'done' feature must have an 'evidence' string: the init.sh RESULT line plus each extra verification command and its last output line. A 'blocked' feature must say why in 'notes'. scripts/check-feature-list.mjs enforces this; init.sh runs it.",
+  "features": [
+    {
+      "id": "F01",
+      "title": "Backend skeleton and quality gate",
+      "layer": "backend+qa",
+      "depends_on": [],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Generate a Spring Boot 4.1.x / Java 25 / Maven project in backend/ with web, actuator and validation starters. Add Spotless (google-java-format) bound to the verify phase. Add .gitignore entries.",
+      "acceptance": [
+        "./mvnw verify passes from a clean checkout",
+        "GET /actuator/health returns 200 with status UP",
+        "Spotless check runs in verify and fails on badly formatted code",
+        "At least one test boots the context and calls /actuator/health"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": "No database yet. Exclude DataSource auto-configuration until F05 if a DB starter sneaks in."
+    },
+    {
+      "id": "F02",
+      "title": "Frontend skeleton with API proxy",
+      "layer": "frontend+qa",
+      "depends_on": [
+        "F01"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Scaffold Nuxt 4 + TypeScript in frontend/. Add @nuxt/eslint, typecheck, Vitest via @nuxt/test-utils. Add runtimeConfig.apiBase (env NUXT_API_BASE, default http://localhost:8080) and a Nitro catch-all route server/api/[...].ts that proxies /api/** to the backend. The index page shows 'Backend: up/down' by calling /api/health, which the proxy maps to the backend's /actuator/health.",
+      "acceptance": [
+        "npm run lint, npm run typecheck, npm run test:unit and npm run build all pass",
+        "package.json has scripts: dev, build, lint, typecheck, test:unit, test:e2e",
+        "With the backend running, the index page shows 'Backend: up'; with it stopped, 'Backend: down' (no crash)",
+        "A Vitest test covers the health status component or composable",
+        ".nvmrc pins Node 24"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": "Keep the proxy generic: forward method, path, query, body and status code."
+    },
+    {
+      "id": "F03",
+      "title": "Containerize both apps",
+      "layer": "devops",
+      "depends_on": [
+        "F02"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Multi-stage Dockerfiles: backend (JDK 25 build stage, JRE 25 runtime, non-root, honours PORT) and frontend (Node 24 build, .output/ runtime, non-root, honours PORT). Add docker-compose.yml with db always on and api + web under the 'app' profile, with healthchecks so 'up --wait' works. The api and web services use image names streakly-api:local and streakly-web:local plus a build section.",
+      "acceptance": [
+        "Both images build and run as non-root users",
+        "docker compose --profile app up -d --wait brings up api and web, and http://localhost:3000 shows 'Backend: up'",
+        "init.sh step 4 builds both images",
+        "A .dockerignore in each app keeps node_modules, target and .nuxt out of the build context"
+      ],
+      "verification": [
+        "./init.sh",
+        "docker compose --profile app up -d --wait && curl -fsS http://localhost:3000/api/health && docker compose --profile app down"
+      ],
+      "notes": "Images must be linux/amd64 for Cloud Run. On Apple Silicon, build with --platform linux/amd64 when pushing (F04)."
+    },
+    {
+      "id": "F04",
+      "title": "Deploy hello-world to Cloud Run",
+      "layer": "devops",
+      "depends_on": [
+        "F03"
+      ],
+      "status": "todo",
+      "requires_human": true,
+      "human_prerequisite": "Steps 1-5 of docs/gcp-setup.md are done (project, billing, APIs, Artifact Registry, gcloud auth). The user approves each deploy command.",
+      "description": "Push both images to Artifact Registry and deploy streakly-api first, then streakly-web with NUXT_API_BASE set to the api URL. No database yet. Deploying this early surfaces permission and billing problems before they block real work.",
+      "acceptance": [
+        "Both Cloud Run services are deployed; the web URL shows 'Backend: up'",
+        "streakly-api uses --cpu-boost and at least 512Mi memory (JVM start-up)",
+        "Images are tagged with the git SHA",
+        "Exact build, push and deploy commands are recorded in docs/deploy.md"
+      ],
+      "verification": [
+        "curl -fsS \"$(gcloud run services describe streakly-web --region $REGION --format='value(status.url)')/api/health\""
+      ],
+      "notes": "If this is blocked on GCP set-up, mark it blocked and continue with F05; nothing local depends on it."
+    },
+    {
+      "id": "F05",
+      "title": "Database and schema",
+      "layer": "database",
+      "depends_on": [
+        "F01"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Add data-jpa, flyway (spring-boot-starter-flyway), postgresql driver and Testcontainers. Write V1 migration for habits and check_ins per AGENTS.md. Local profile points at the docker compose db. Integration tests use a Testcontainers Postgres via @ServiceConnection.",
+      "acceptance": [
+        "V1 migration creates habits and check_ins with the unique (habit_id, day) constraint and cascade delete",
+        "Hibernate runs with ddl-auto=validate and starts cleanly against the migrated schema",
+        "Integration test proves the unique constraint rejects a duplicate check-in",
+        "Integration test proves deleting a habit deletes its check-ins",
+        "/actuator/health includes a db component that is UP"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": "Integration tests named *IT and run by failsafe in verify."
+    },
+    {
+      "id": "F06",
+      "title": "Habits API",
+      "layer": "backend",
+      "depends_on": [
+        "F05"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Create, list, rename and delete habits per the API contract. For now the list returns currentStreak 0, longestStreak 0 and last7Days all false; F07 fills them in.",
+      "acceptance": [
+        "POST creates a habit and returns 201 with id, name, createdAt",
+        "Blank name, whitespace-only name and names over 60 characters return 400 ProblemDetail",
+        "Names are trimmed before saving",
+        "GET lists habits oldest first and requires the today query parameter (400 if missing or malformed)",
+        "PATCH renames; PATCH and DELETE on an unknown id return 404",
+        "Every endpoint has an integration test through MockMvc or RestClient against Testcontainers"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "F07",
+      "title": "Check-ins and streaks",
+      "layer": "backend+database",
+      "depends_on": [
+        "F06"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "PUT and DELETE check-ins per the contract. Add a pure StreakCalculator and use it to fill currentStreak, longestStreak and last7Days in the list endpoint. Load check-ins for all habits in one query, not one per habit.",
+      "acceptance": [
+        "PUT twice for the same day returns 204 both times and stores one row",
+        "DELETE for an unchecked day returns 204",
+        "Unknown habit returns 404; a day later than server UTC date + 1 returns 400",
+        "StreakCalculator unit tests cover: no check-ins; today checked; today not checked but yesterday checked; gap breaks the streak; longest streak in the past; month and year boundaries",
+        "last7Days returns 7 entries ending on today, oldest first",
+        "List endpoint issues a fixed number of SQL queries regardless of habit count (test or logged proof)"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": "Streak rules are in AGENTS.md. Don't invent new ones."
+    },
+    {
+      "id": "F08",
+      "title": "Frontend: manage habits",
+      "layer": "frontend",
+      "depends_on": [
+        "F02",
+        "F06"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Main page lists habits (fetched server-side with useFetch on first load) with a form to add one, inline rename and delete with a confirmation step. Send the browser's local date as today.",
+      "acceptance": [
+        "Adding a habit shows it without a full page reload",
+        "Validation errors from the API (ProblemDetail detail) appear next to the form",
+        "Rename saves on Enter and cancels on Escape",
+        "Delete asks for confirmation inside the page (no window.confirm)",
+        "Empty state text appears when there are no habits",
+        "A local-date utility (YYYY-MM-DD in the browser's time zone) has Vitest tests, including near midnight"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": "SSR renders with the server's date; refetch on mount with the browser's date so the client is the source of truth for 'today'."
+    },
+    {
+      "id": "F09",
+      "title": "Frontend: weekly grid and streaks",
+      "layer": "frontend",
+      "depends_on": [
+        "F07",
+        "F08"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Each habit row shows the last 7 days as toggle buttons (weekday labels), the current streak and the longest streak. Toggling calls PUT or DELETE and updates optimistically, rolling back on error.",
+      "acceptance": [
+        "Clicking an unticked day ticks it and the current streak updates",
+        "Clicking a ticked day unticks it",
+        "If the API call fails the toggle rolls back and an error message shows",
+        "Day buttons are real <button> elements with aria-pressed and an aria-label like 'Read, Tue 8 Dec'",
+        "Layout is usable at 375px width",
+        "No console errors or hydration warnings on load"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "F10",
+      "title": "End-to-end tests",
+      "layer": "qa",
+      "depends_on": [
+        "F03",
+        "F09"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Playwright tests in frontend/tests/e2e run against the docker compose stack on http://localhost:3000. Each test starts from an empty database (truncate through a test-only script or a fresh compose volume; no test endpoint in the production API).",
+      "acceptance": [
+        "Test: add a habit, see it listed, reload, still there",
+        "Test: tick today, streak shows 1; untick, streak shows 0",
+        "Test: tick yesterday and today, streak shows 2",
+        "Test: rename and delete a habit",
+        "Test: empty name shows a validation error",
+        "init.sh runs the e2e suite and fails if any test fails"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "F11",
+      "title": "Production database and full deploy",
+      "layer": "devops+database",
+      "depends_on": [
+        "F04",
+        "F10"
+      ],
+      "status": "todo",
+      "requires_human": true,
+      "human_prerequisite": "Steps 6-8 of docs/gcp-setup.md are done (Cloud SQL instance, database, user, db-password secret, service accounts). The user approves each deploy command.",
+      "description": "Add the Cloud SQL Java connector (com.google.cloud.sql:postgres-socket-factory). Deploy streakly-api with the streakly-api service account, the JDBC URL using the socket factory, username, and password from Secret Manager. Flyway migrates on start-up. Redeploy streakly-web.",
+      "acceptance": [
+        "Prod /actuator/health shows db UP",
+        "Creating a habit and ticking today works in the prod UI and survives a redeploy",
+        "streakly-api runs as the streakly-api service account, not the default compute account",
+        "No password appears in the service's plain env vars (only as a secret reference)",
+        "docs/deploy.md describes deploy, rollback (gcloud run services update-traffic) and how to stop Cloud SQL"
+      ],
+      "verification": [
+        "curl -fsS \"$(gcloud run services describe streakly-api --region $REGION --format='value(status.url)')/actuator/health\" | grep '\"status\":\"UP\"'",
+        "cd frontend && BASE_URL=\"$(gcloud run services describe streakly-web --region $REGION --format='value(status.url)')\" npx playwright test -g 'add a habit'"
+      ],
+      "notes": "Cloud SQL bills while the instance runs. Stop or delete it when you are not using it. The e2e run against prod leaves a test habit behind; delete it afterwards."
+    },
+    {
+      "id": "F12",
+      "title": "CI/CD pipeline",
+      "layer": "devops+qa",
+      "depends_on": [
+        "F11"
+      ],
+      "status": "todo",
+      "requires_human": true,
+      "human_prerequisite": "Step 9 of docs/gcp-setup.md is done (Workload Identity Federation for GitHub), and the repo is on GitHub.",
+      "description": "GitHub Actions. ci.yml on pull requests: run ./init.sh (Java 25, Node 24, Docker available on ubuntu-latest). deploy.yml on push to main: run the gate, build and push both images tagged with the commit SHA, deploy api then web, then smoke-test both health endpoints.",
+      "acceptance": [
+        "PR workflow runs backend, frontend and e2e checks and blocks merge on failure",
+        "Deploy workflow deploys only after the gate passes",
+        "Images are tagged with the git SHA, never only :latest",
+        "Auth uses Workload Identity Federation; no service account key files",
+        "Post-deploy smoke test fails the workflow if either service is unhealthy"
+      ],
+      "verification": [
+        "gh run list --workflow ci.yml --limit 1 --json conclusion -q '.[0].conclusion' | grep success",
+        "gh run list --workflow deploy.yml --limit 1 --json conclusion -q '.[0].conclusion' | grep success"
+      ],
+      "notes": ""
+    }
+  ]
+}
