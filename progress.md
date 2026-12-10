@@ -44,3 +44,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend | not built yet: frontend images e2e | 2026-12-10T21:31Z | dddd8df. Spotless negative check: misformatted main() -> verify exit 1 (format violations), restored -> exit 0. Running app: /actuator/health -> {"status":"UP"}.
 - Decisions made (and why): package dev.streakly; health test uses the JDK HttpClient so it needs no extra test dependency and avoids Boot 4's relocated test-client APIs; surefire only for now, failsafe/*IT arrive with Testcontainers in F05. Docker Desktop was set to its Docker VMM engine, whose VM never booted; switched it to the WSL 2 engine (settings-store.json EngineTypeWindows = wsl2, backup kept next to it).
 - Next: F02 (needs Node 24; Node 22 is installed)
+
+## Session 3 — 2026-12-11 — F02 Frontend skeleton with API proxy
+- Outcome: done
+- What changed: Node 24.24.0 installed with nvm-windows and made the default (user approved). frontend/ scaffolded with `npm create nuxt@latest` (minimal template, eslint + test-utils modules); tooling moved to devDependencies; .nvmrc 24; scripts dev/build/lint/typecheck/test:unit/test:e2e; runtimeConfig.apiBase (NUXT_API_BASE, default http://localhost:8080); server/api/[...].ts proxies /api/** with h3 proxyRequest (/api/health -> /actuator/health, 502 problem+json when the API is unreachable); BackendStatus component on the index page; typecheck now includes tests/.
+- Tests added: backendPath.test.ts (alias, passthrough, query string), backendStatus.test.ts (UP/DOWN/malformed), BackendStatus.nuxt.test.ts (up, down, 502 via registerEndpoint + mountSuspended). 9 tests.
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend | not built yet: images e2e | 2026-12-10T21:44Z | ddfde92. Built server against :8080 shows 'Backend: up'; against an unreachable port shows 'Backend: down' with /api/health 502 and no crash; POST forwarded (Spring 405).
+- Decisions made (and why): TypeScript 6.0.3, not 7.x: npm resolved the newest version the dependency tree's peers allow. Playwright not installed yet (F10 adds it with the specs); the test:e2e script exists now as F02 requires. Vitest split into a plain-Node "unit" project and a "nuxt" project for components. Verified with the production build (`node .output/server/index.mjs`) rather than the dev server, since that is what ships.
+- Next: F03

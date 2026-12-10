@@ -29,7 +29,7 @@
       "depends_on": [
         "F01"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Scaffold Nuxt 4 + TypeScript in frontend/. Add @nuxt/eslint, typecheck, Vitest via @nuxt/test-utils. Add runtimeConfig.apiBase (env NUXT_API_BASE, default http://localhost:8080) and a Nitro catch-all route server/api/[...].ts that proxies /api/** to the backend. The index page shows 'Backend: up/down' by calling /api/health, which the proxy maps to the backend's /actuator/health.",
       "acceptance": [
@@ -42,7 +42,8 @@
       "verification": [
         "./init.sh"
       ],
-      "notes": "Keep the proxy generic: forward method, path, query, body and status code."
+      "notes": "Keep the proxy generic: forward method, path, query, body and status code. Nuxt 4.7.1 (h3 1.15, Nitro 2.14, Vite 8), scaffolded with create-nuxt minimal + eslint and test-utils modules. TypeScript resolved to 6.0.3, the newest the tree accepts (7.x is out but not allowed by peers). test:e2e script points at Playwright, which F10 installs with the specs. Unreachable backend -> proxy answers 502 problem+json.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend | not built yet: images e2e | 2026-12-10T21:44Z | ddfde92 (npm ci, lint, typecheck, 9 Vitest tests, build). Built server with NUXT_API_BASE=http://localhost:8080: GET /api/health -> 200 {\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}, page shows 'Backend: up'; GET /api/does-not-exist?x=1 -> Spring 404; POST /api/health -> Spring 405 (method forwarded). With NUXT_API_BASE=http://localhost:9: /api/health -> 502 problem+json, page 200 showing 'Backend: down', no crash. Planted-error checks: typecheck fails on a type error in app/ and tests/, lint fails on an unused var, forcing the component to 'up' fails 2 tests."
     },
     {
       "id": "F03",
