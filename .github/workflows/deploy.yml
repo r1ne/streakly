@@ -1,0 +1,95 @@
+name: Deploy
+
+# On every push to main: run the gate, then ship the exact images it built and tested.
+on:
+  push:
+    branches: [main]
+    # Docs and session-state commits don't change what runs in production.
+    paths-ignore:
+      - '**.md'
+      - 'feature-list.json'
+      - '.claude/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # OIDC token for Workload Identity Federation; no key files
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION }}
+
+jobs:
+  deploy:
+    name: gate, push, deploy, smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # Builds and tests streakly-api:local and streakly-web:local (init.sh step 4).
+      - uses: ./.github/actions/gate
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.WIF_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Push the tested images, tagged with the commit SHA
+        run: |
+          set -euo pipefail
+          AR="${REGION}-docker.pkg.dev/${PROJECT_ID}/streakly"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          for image in streakly-api streakly-web; do
+            docker tag "${image}:local" "${AR}/${image}:${GITHUB_SHA}"
+            docker push "${AR}/${image}:${GITHUB_SHA}"
+          done
+          echo "AR=${AR}" >> "$GITHUB_ENV"
+
+      - name: Deploy streakly-api
+        run: |
+          set -euo pipefail
+          # The deployer has no Cloud SQL read access, so build the connection name
+          # instead of looking it up. Same flags as docs/deploy.md.
+          conn="${PROJECT_ID}:${REGION}:streakly-db"
+          cat > "$RUNNER_TEMP/api-env.yaml" <<YAML
+          SPRING_DATASOURCE_URL: "jdbc:postgresql:///streakly?cloudSqlInstance=${conn}&socketFactory=com.google.cloud.sql.postgres.SocketFactory"
+          SPRING_DATASOURCE_USERNAME: "streakly"
+          YAML
+          gcloud run deploy streakly-api \
+            --image="${AR}/streakly-api:${GITHUB_SHA}" \
+            --region="${REGION}" \
+            --service-account="streakly-api@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --port=8080 --memory=512Mi --cpu=1 --cpu-boost \
+            --min-instances=0 --max-instances=2 \
+            --env-vars-file="$RUNNER_TEMP/api-env.yaml" \
+            --set-secrets=SPRING_DATASOURCE_PASSWORD=db-password:latest \
+            --quiet
+
+      - name: Deploy streakly-web
+        run: |
+          set -euo pipefail
+          api_url="$(gcloud run services describe streakly-api --region="${REGION}" --format='value(status.url)')"
+          gcloud run deploy streakly-web \
+            --image="${AR}/streakly-web:${GITHUB_SHA}" \
+            --region="${REGION}" \
+            --service-account="streakly-web@${PROJECT_ID}.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --port=3000 --memory=512Mi --cpu=1 \
+            --min-instances=0 --max-instances=2 \
+            --set-env-vars="NUXT_API_BASE=${api_url}" \
+            --quiet
+
+      - name: Smoke test both services
+        run: |
+          set -euo pipefail
+          api_url="$(gcloud run services describe streakly-api --region="${REGION}" --format='value(status.url)')"
+          web_url="$(gcloud run services describe streakly-web --region="${REGION}" --format='value(status.url)')"
+          ./scripts/smoke.sh "$api_url" "$web_url"

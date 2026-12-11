@@ -1,0 +1,44 @@
+name: init.sh gate
+description: >
+  Set up Java 25 and Node 24 with dependency caches, install Playwright's Chromium with
+  its Linux system libraries, and run ./init.sh. Used by ci.yml and deploy.yml so both
+  run exactly the same gate.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '25'
+        cache: maven
+
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+
+    # init.sh runs `npx playwright install chromium` too, but only --with-deps also
+    # installs the system libraries Chromium needs on a bare Ubuntu runner.
+    - name: Install Playwright Chromium and system dependencies
+      shell: bash
+      working-directory: frontend
+      run: |
+        npm ci --no-audit --no-fund --loglevel=error
+        npx playwright install --with-deps chromium
+
+    # No SKIP_* switches: a PARTIAL result exits 2 and fails the step.
+    - name: Run ./init.sh
+      shell: bash
+      run: ./init.sh
+
+    - name: Upload Playwright report on failure
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: playwright-report
+        path: |
+          frontend/playwright-report
+          frontend/test-results
+        if-no-files-found: ignore
+        retention-days: 7

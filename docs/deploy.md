@@ -1,6 +1,7 @@
 # Deploy and rollback (Cloud Run)
 
-Manual deploy of both services from your machine. CI takes this over in F12.
+Normally GitHub Actions deploys (see "CI/CD" below). The manual steps here are the fallback,
+and the reference for what the pipeline does.
 Prerequisite: steps 0–8 of `docs/gcp-setup.md` are done (Cloud SQL, the `db-password` secret,
 the `streakly-api` / `streakly-web` service accounts) and Docker Desktop is running.
 
@@ -162,6 +163,26 @@ Old images can be removed in the console (Artifact Registry → `streakly`) or w
 
 Deleting the database instance removes all habits for good. It's in "Cleaning up when you're done" in
 `docs/gcp-setup.md`, and not something to run casually.
+
+## CI/CD (GitHub Actions)
+
+- **`.github/workflows/ci.yml`** runs on every pull request to `main`: the full `./init.sh`
+  gate (backend, frontend, images, e2e) via `.github/actions/gate`. Branch protection on
+  `main` requires its "init.sh gate" check, for admins too, so a red PR can't be merged and
+  every change to `main` goes through a PR.
+- **`.github/workflows/deploy.yml`** runs on every push to `main` (except commits that only
+  touch `*.md`, `feature-list.json` or `.claude/`), one job in this order:
+  1. the same gate, which builds `streakly-api:local` and `streakly-web:local`
+  2. Google auth through Workload Identity Federation as `github-deployer@` (no key file;
+     `docs/gcp-setup.md` step 9)
+  3. tag those exact images with the full commit SHA and push them (never `:latest`)
+  4. deploy the API, then the web app, with the flags in sections 3 and 4 above
+  5. `scripts/smoke.sh <api-url> <web-url>`: API health and database UP, web `/api/health` UP,
+     and "Backend: up" on the home page, retried for about two minutes; failure fails the run
+- Runs: `gh run list --workflow deploy.yml` or the repo's Actions tab. The deployed SHA is the
+  image tag: `gcloud run services describe streakly-api --region=$env:REGION --format='value(spec.template.spec.containers[0].image)'`.
+- Run it again without a code change: `gh workflow run deploy.yml`. Roll back with
+  `update-traffic` as above; the pipeline doesn't roll back by itself.
 
 ## Open points
 
