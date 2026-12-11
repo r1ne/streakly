@@ -4,7 +4,7 @@ import { problemMessage } from '../../app/utils/problem'
 describe('problemMessage', () => {
   it('returns the ProblemDetail detail of a failed fetch', () => {
     const error = { data: { type: 'about:blank', title: 'Invalid habit name', status: 400, detail: 'Name must not be blank.' } }
-    expect(problemMessage(error)).toBe('PLANTED FAILURE: CI must go red')
+    expect(problemMessage(error)).toBe('Name must not be blank.')
   })
 
   it('returns the proxy message when the API is down', () => {
