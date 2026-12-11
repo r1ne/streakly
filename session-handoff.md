@@ -2,25 +2,25 @@
 
 Overwritten at the end of every session. The next session reads this right after `progress.md`.
 
-Last updated: 2026-12-11 (session 12, F11 blocked on GCP step 8)
+Last updated: 2026-12-11 (session 13, F11 done)
 
 ## Current state
-- F01–F10 done. The MVP is complete and every `init.sh` step runs: harness, toolchain, backend (77 tests), frontend (lint, typecheck, 47 Vitest tests, build), images, and e2e (6 Playwright tests against the compose stack).
-- **E2E layout:** `frontend/playwright.config.ts`, `frontend/tests/e2e/{fixtures.ts,habits.spec.ts,streaks.spec.ts}`.
-  - Use `test` and `expect` from `./fixtures`, not from `@playwright/test`, to get the cleanup and console guard.
-  - Name habits with the `habitPrefix` fixture; anything starting with it is deleted after the test.
-  - Quick loop: `docker compose --profile app up -d --wait --build`, then `(cd frontend && npx playwright test)`, then `docker compose --profile app down`.
-- Chromium for Playwright is installed in `%LOCALAPPDATA%\ms-playwright`. `init.sh` runs `npx playwright install chromium` every time; it's a no-op once installed.
-- Cloud Run still runs the F04 revision (no database). **Don't redeploy before F11.**
+- F01–F11 done. Production runs the full app on Cloud Run with Cloud SQL, at image `96df386`:
+  - web https://streakly-web-osfsbtkmyq-ew.a.run.app (revision streakly-web-00002-d6c, service account streakly-web@)
+  - api https://streakly-api-osfsbtkmyq-ew.a.run.app (revision streakly-api-00003-wrq, service account streakly-api@)
+- **Prod config:** the API gets `SPRING_DATASOURCE_URL` (Cloud SQL connector) and `_USERNAME` from an env-vars file, and `SPRING_DATASOURCE_PASSWORD` from Secret Manager (`db-password:latest`). `docs/deploy.md` has the exact commands.
+- **Cloud SQL bills while it runs.** It was left RUNNABLE at the end of session 13 unless the user stopped it. Stop and start commands are in `docs/deploy.md`.
+- `./init.sh` passes all steps: backend (78 tests), frontend (47 Vitest), images, e2e (6 Playwright).
+- Prod data: empty at the end of session 13 (test habits deleted).
 
 ## Next step
-- **F11 is blocked** (session 12): step 8 of `docs/gcp-setup.md` isn't done. Steps 6 and 7 are: `streakly-db` is RUNNABLE (and billing), the `streakly` database and user exist, and `db-password` has version 1. Missing: the `streakly-api` and `streakly-web` service accounts, `roles/cloudsql.client` for `streakly-api`, and `roles/secretmanager.secretAccessor` on `db-password` for `streakly-api`. When the user says it's done, re-check read-only, set F11 back to `todo` and start it.
-- **F11, Production database and full deploy.** It has `requires_human: true`. Prerequisite: steps 6–8 of `docs/gcp-setup.md` are done (Cloud SQL instance, database, user, `db-password` secret, service accounts), and the user approves each deploy command.
-- At the start of F11, check the prerequisite with read-only `gcloud` commands (`sql instances list`, `secrets list`, `iam service-accounts list`). gcloud isn't on PATH in these sessions; call `%LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd`. If anything is missing, tell the user exactly what, and set F11 to `blocked`.
-- Cloud SQL bills while it exists, so the user should create it when F11 starts, not before.
+- **F12, CI/CD pipeline.** It has `requires_human: true`. Prerequisite: step 9 of `docs/gcp-setup.md` (Workload Identity Federation for GitHub) is done and the repo is on GitHub.
+- At the start of F12, check read-only: `git remote -v` shows a GitHub remote, and `gcloud iam workload-identity-pools list --location=global` shows the pool. If either is missing, tell the user exactly what, and set F12 to `blocked`.
+- **The deploy workflow will run on Linux,** so the URL can go through `--set-env-vars` there (the `&` problem is Windows-only), but the env-vars file works everywhere. Keep `--service-account` and `--set-secrets` exactly as in `docs/deploy.md`.
+- **e2e in CI:** `init.sh` needs Docker, Java 25 and Node 24. ubuntu-latest has Docker.
 
 ## Files touched last session
-- frontend/{package.json,package-lock.json,playwright.config.ts,eslint.config.mjs}, frontend/tests/e2e/{fixtures.ts,habits.spec.ts,streaks.spec.ts}, feature-list.json, progress.md, session-handoff.md
+- backend/{pom.xml,src/main/resources/application.yml,src/test/java/dev/streakly/CloudSqlConnectorTest.java}, frontend/tests/e2e/habits.spec.ts, docs/deploy.md, feature-list.json, progress.md, session-handoff.md
 
 ## Open issues / things noticed
 - **E2E and the dev database:** the e2e suite runs against the same `streakly_db-data` volume as local development. Tests only touch habits with their own prefix and clean up, but a test killed mid-run can leave an `e2e …` habit behind. Delete it by hand.
@@ -29,9 +29,8 @@ Last updated: 2026-12-11 (session 12, F11 blocked on GCP step 8)
 - **Check-in loading:** the list loads every check-in ever, in one query. Fine for a single user.
 - **Docker Desktop:** it's a per-user install (`%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`) and doesn't start on its own after a restart.
 - **Test contexts:** three Spring test contexts start three Postgres containers per run, about 3 s each.
-- **Cloud Run:**
-  - The Cloud Run API is public. Decide in F11 or F12.
-  - The services use the default compute service account until F11.
+- **Cloud Run API is public.** The web server could call it with an ID token instead (`--no-allow-unauthenticated`). Decide in F12 or later.
+- **gcloud from Git Bash or PowerShell on Windows** goes through cmd.exe: `&`, `>`, `<` and `|` inside arguments break it. Use files (`--env-vars-file`) or filters without those characters.
 - **Local data:** `init.sh` cleanup runs `docker compose --profile app down`, which also stops a `db` started by hand. Data stays in the volume.
 - **Warnings, all harmless:**
   - npm 11 warns about the `esbuild` install script.
@@ -39,4 +38,5 @@ Last updated: 2026-12-11 (session 12, F11 blocked on GCP step 8)
   - Vitest prints "<Suspense> is an experimental feature" from `mountSuspended`.
 
 ## Human actions pending
-- **For F11:** steps 6–8 of `docs/gcp-setup.md` (Cloud SQL instance, database and user, `db-password` secret, service accounts).
+- **For F12:** step 9 of `docs/gcp-setup.md` (Workload Identity Federation for GitHub) and pushing the repo to GitHub.
+- **Cost:** stop Cloud SQL when not using the app (`gcloud sql instances patch streakly-db --activation-policy=NEVER`).

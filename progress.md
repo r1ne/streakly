@@ -133,3 +133,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T17:44Z | 06f178a
 - Decisions made (and why): read-only gcloud checks showed steps 6–7 of docs/gcp-setup.md done (streakly-db RUNNABLE, database and user, db-password secret) but step 8 not done (no streakly-api or streakly-web service account, no cloudsql.client or secretAccessor grant). AGENTS.md says to block rather than create IAM resources. No other feature is eligible: F12 depends on F11.
 - Next: user completes step 8, then F11
+
+## Session 13 — 2026-12-11 — F11 Production database and full deploy
+- Outcome: done
+- What changed: postgres-socket-factory 1.31.2 (runtime) and a Hikari pool of 5 in the backend; CloudSqlConnectorTest; e2e test renamed to match F11's `-g 'add a habit'`; docs/deploy.md covers the database, service accounts, the secret, verification, the Flyway rollback caveat and Cloud SQL stop/start. Deployed 96df386: streakly-api-00002-z5l (then 00003-wrq as the redeploy check) and streakly-web-00002-d6c.
+- Tests added: CloudSqlConnectorTest (fails with ClassNotFoundException without the dependency).
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T18:01Z | 96df386. Prod health shows db UP; the Playwright 'add a habit' test passed against prod; a habit ticked in the prod UI survived an API redeploy; both services run as their own service accounts; the password is only a secret reference.
+- Decisions made (and why): the datasource URL goes through --env-vars-file, because on Windows gcloud is a .cmd file and cmd.exe splits arguments at '&'. The secret is referenced as :latest, so a rotated password is picked up by new instances. Hikari capped at 5 for db-f1-micro's ~25 connections. The redeploy check used the same image, which still produced a new revision.
+- Next: F12 (needs GCP step 9 and the repo on GitHub)

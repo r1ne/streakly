@@ -245,7 +245,7 @@
         "F04",
         "F10"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": true,
       "human_prerequisite": "Steps 6-8 of docs/gcp-setup.md are done (Cloud SQL instance, database, user, db-password secret, service accounts). The user approves each deploy command.",
       "description": "Add the Cloud SQL Java connector (com.google.cloud.sql:postgres-socket-factory). Deploy streakly-api with the streakly-api service account, the JDBC URL using the socket factory, username, and password from Secret Manager. Flyway migrates on start-up. Redeploy streakly-web.",
@@ -260,7 +260,8 @@
         "curl -fsS \"$(gcloud run services describe streakly-api --region $REGION --format='value(status.url)')/actuator/health\" | grep '\"status\":\"UP\"'",
         "cd frontend && BASE_URL=\"$(gcloud run services describe streakly-web --region $REGION --format='value(status.url)')\" npx playwright test -g 'add a habit'"
       ],
-      "notes": "Unblocked 2026-12-11: step 8 verified (both service accounts, cloudsql.client, secretAccessor on db-password). Cloud SQL bills while the instance runs. Stop or delete it when you are not using it. The e2e run against prod leaves a test habit behind; delete it afterwards."
+      "notes": "Step 8 of docs/gcp-setup.md verified 2026-12-11 after an earlier block. postgres-socket-factory 1.31.2 (runtime); Hikari pool capped at 5. streakly-api runs as streakly-api@ with SPRING_DATASOURCE_URL/USERNAME from an --env-vars-file (on Windows gcloud is a .cmd file and cmd.exe splits the JDBC URL at '&') and SPRING_DATASOURCE_PASSWORD via --set-secrets=db-password:latest. streakly-web runs as streakly-web@. Flyway applied V1 to Cloud SQL on first start (API started in 16.5 s). Cloud SQL bills while the instance runs; stop it with --activation-policy=NEVER (docs/deploy.md). The e2e fixture deletes the habit it creates in prod.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T18:01Z | 96df386. Verification 1: curl .../actuator/health | grep '\"status\":\"UP\"' matched; body has \"db\":{\"status\":\"UP\"}. Verification 2: BASE_URL=<prod web> npx playwright test -g 'add a habit' -> 1 passed (11.5s), 0 e2e habits left. Prod UI (in-app browser): added 'F11 prod check', ticked today -> 'Current streak: 1 · Longest: 1'; redeployed api (streakly-api-00002-z5l -> 00003-wrq, same image 96df386); reload showed the habit still ticked, 'Backend: up', no console messages; habit then deleted. gcloud run services describe: streakly-api serviceAccountName streakly-api@project-8f46cd76-c5a1-482a-b2e.iam.gserviceaccount.com, SPRING_DATASOURCE_PASSWORD valueFrom secretKeyRef db-password (no value); streakly-web serviceAccountName streakly-web@... CloudSqlConnectorTest fails with ClassNotFoundException when the dependency is removed. docs/deploy.md: deploy, rollback (update-traffic, plus a note that Flyway doesn't roll back), Cloud SQL stop/start."
     },
     {
       "id": "F12",
