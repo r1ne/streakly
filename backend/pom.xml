@@ -30,6 +30,8 @@
 		<java.version>25</java.version>
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
+		<!-- Cloud SQL Java connector; not managed by Spring Boot's BOM. -->
+		<cloud-sql-socket-factory.version>1.31.2</cloud-sql-socket-factory.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -59,6 +61,15 @@
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<!-- Production reaches Cloud SQL through this JDBC socket factory (IAM-authorised,
+		     encrypted). It is used only when the JDBC URL names it, so local runs,
+		     compose and Testcontainers connect to Postgres directly as before. -->
+		<dependency>
+			<groupId>com.google.cloud.sql</groupId>
+			<artifactId>postgres-socket-factory</artifactId>
+			<version>${cloud-sql-socket-factory.version}</version>
 			<scope>runtime</scope>
 		</dependency>
 

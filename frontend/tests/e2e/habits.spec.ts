@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Your habits' })).toBeVisible()
 })
 
-test('adds a habit that is still listed after a reload', async ({ page, habitPrefix }) => {
+test('add a habit, see it listed, reload, still there', async ({ page, habitPrefix }) => {
   const name = `${habitPrefix} read`
 
   await addHabit(page, name)
