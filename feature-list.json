@@ -270,7 +270,7 @@
       "depends_on": [
         "F11"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": true,
       "human_prerequisite": "Step 9 of docs/gcp-setup.md is done (Workload Identity Federation for GitHub), and the repo is on GitHub.",
       "description": "GitHub Actions. ci.yml on pull requests: run ./init.sh (Java 25, Node 24, Docker available on ubuntu-latest). deploy.yml on push to main: run the gate, build and push both images tagged with the commit SHA, deploy api then web, then smoke-test both health endpoints.",
@@ -285,7 +285,8 @@
         "gh run list --workflow ci.yml --limit 1 --json conclusion -q '.[0].conclusion' | grep success",
         "gh run list --workflow deploy.yml --limit 1 --json conclusion -q '.[0].conclusion' | grep success"
       ],
-      "notes": ""
+      "notes": "Repo r1ne/streakly made public by the user so branch protection works on a free account (main requires the 'init.sh gate' check, enforce_admins on, no force pushes or deletions). .github/actions/gate is the one CI gate (Temurin 25, Node 24, caches, playwright install --with-deps chromium, ./init.sh, report artifact on failure). ci.yml: pull_request to main. deploy.yml: push to main (paths-ignore **.md, feature-list.json, .claude/**), one job so the tested images are the shipped images: gate -> WIF auth as github-deployer@ -> push :<full SHA> -> deploy api (env-vars file, --set-secrets) -> deploy web -> scripts/smoke.sh. init.sh made executable in git (was 100644). Every change to main now goes through a PR.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T18:56Z | 5fc677b (verification). gh run list --workflow ci.yml ... -> success; gh run list --workflow deploy.yml ... -> success. PR r1ne/streakly#1: CI run 48848843828 success (~4.5 min); planted failing Vitest assertion -> run 48849879704 failure, PR mergeStateStatus BLOCKED, gh pr merge refused ('the base branch policy prohibits the merge'); revert -> run 48850605114 success; squash-merged as 5fc677b. Deploy run 48851336538 success (~5 min): gate PASSED, images pushed as :5fc677bc91aa2a1aef1cb699dd9f5c3430ca9cf6, streakly-api-00004-cq7 and streakly-web-00003-4fw, smoke test PASSED (api health + db, web /api/health, 'Backend: up'). Prod: both services on the full-SHA tag, own service accounts, password only via secretKeyRef db-password. Auth: gh secret list empty, no key-file references in .github/. scripts/smoke.sh exits 1 against a wrong URL."
     }
   ]
 }
