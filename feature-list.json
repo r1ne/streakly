@@ -245,7 +245,7 @@
         "F04",
         "F10"
       ],
-      "status": "todo",
+      "status": "blocked",
       "requires_human": true,
       "human_prerequisite": "Steps 6-8 of docs/gcp-setup.md are done (Cloud SQL instance, database, user, db-password secret, service accounts). The user approves each deploy command.",
       "description": "Add the Cloud SQL Java connector (com.google.cloud.sql:postgres-socket-factory). Deploy streakly-api with the streakly-api service account, the JDBC URL using the socket factory, username, and password from Secret Manager. Flyway migrates on start-up. Redeploy streakly-web.",
@@ -260,7 +260,7 @@
         "curl -fsS \"$(gcloud run services describe streakly-api --region $REGION --format='value(status.url)')/actuator/health\" | grep '\"status\":\"UP\"'",
         "cd frontend && BASE_URL=\"$(gcloud run services describe streakly-web --region $REGION --format='value(status.url)')\" npx playwright test -g 'add a habit'"
       ],
-      "notes": "Cloud SQL bills while the instance runs. Stop or delete it when you are not using it. The e2e run against prod leaves a test habit behind; delete it afterwards."
+      "notes": "Blocked 2026-12-11: step 8 of docs/gcp-setup.md is not done. Read-only checks found Cloud SQL streakly-db RUNNABLE (POSTGRES_16, db-f1-micro, europe-west1, connection project-8f46cd76-c5a1-482a-b2e:europe-west1:streakly-db), database and user 'streakly', and secret db-password (version 1 enabled). Missing: service accounts streakly-api and streakly-web, the roles/cloudsql.client binding for streakly-api, and secretAccessor on db-password. Set back to todo when the user says step 8 is done. Cloud SQL bills while the instance runs. Stop or delete it when you are not using it. The e2e run against prod leaves a test habit behind; delete it afterwards."
     },
     {
       "id": "F12",

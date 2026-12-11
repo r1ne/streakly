@@ -125,3 +125,11 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T17:22Z | 2a2c34a. Planted: toggleDay without refresh() in the web image -> the 2 streak tests fail; a spec expecting streak 3 -> ./init.sh exits 1 with no RESULT line. No e2e habits left in the db.
 - Decisions made (and why): tests share the dev database, so each uses a unique name prefix and deletes its habits, and none assumes an empty list. Today/yesterday come from aria-current="date", not date maths in the test. retries 0 so flakiness shows. The lint ignore was found by the planted-failure run: a failed run leaves a minified HTML report that `eslint .` then tried to lint.
 - Next: F11 (needs GCP steps 6–8 from the user first)
+
+## Session 12 — 2026-12-11 — F11 Production database and full deploy
+- Outcome: blocked
+- What changed: nothing in code. F11 set to blocked in feature-list.json.
+- init.sh: PASSED (baseline)
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T17:44Z | 06f178a
+- Decisions made (and why): read-only gcloud checks showed steps 6–7 of docs/gcp-setup.md done (streakly-db RUNNABLE, database and user, db-password secret) but step 8 not done (no streakly-api or streakly-web service account, no cloudsql.client or secretAccessor grant). AGENTS.md says to block rather than create IAM resources. No other feature is eligible: F12 depends on F11.
+- Next: user completes step 8, then F11

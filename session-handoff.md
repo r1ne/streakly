@@ -2,7 +2,7 @@
 
 Overwritten at the end of every session. The next session reads this right after `progress.md`.
 
-Last updated: 2026-12-11 (session 11, F10 done)
+Last updated: 2026-12-11 (session 12, F11 blocked on GCP step 8)
 
 ## Current state
 - F01–F10 done. The MVP is complete and every `init.sh` step runs: harness, toolchain, backend (77 tests), frontend (lint, typecheck, 47 Vitest tests, build), images, and e2e (6 Playwright tests against the compose stack).
@@ -14,6 +14,7 @@ Last updated: 2026-12-11 (session 11, F10 done)
 - Cloud Run still runs the F04 revision (no database). **Don't redeploy before F11.**
 
 ## Next step
+- **F11 is blocked** (session 12): step 8 of `docs/gcp-setup.md` isn't done. Steps 6 and 7 are: `streakly-db` is RUNNABLE (and billing), the `streakly` database and user exist, and `db-password` has version 1. Missing: the `streakly-api` and `streakly-web` service accounts, `roles/cloudsql.client` for `streakly-api`, and `roles/secretmanager.secretAccessor` on `db-password` for `streakly-api`. When the user says it's done, re-check read-only, set F11 back to `todo` and start it.
 - **F11, Production database and full deploy.** It has `requires_human: true`. Prerequisite: steps 6–8 of `docs/gcp-setup.md` are done (Cloud SQL instance, database, user, `db-password` secret, service accounts), and the user approves each deploy command.
 - At the start of F11, check the prerequisite with read-only `gcloud` commands (`sql instances list`, `secrets list`, `iam service-accounts list`). gcloud isn't on PATH in these sessions; call `%LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd`. If anything is missing, tell the user exactly what, and set F11 to `blocked`.
 - Cloud SQL bills while it exists, so the user should create it when F11 starts, not before.
