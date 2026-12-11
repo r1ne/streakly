@@ -142,3 +142,13 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T18:01Z | 96df386. Prod health shows db UP; the Playwright 'add a habit' test passed against prod; a habit ticked in the prod UI survived an API redeploy; both services run as their own service accounts; the password is only a secret reference.
 - Decisions made (and why): the datasource URL goes through --env-vars-file, because on Windows gcloud is a .cmd file and cmd.exe splits arguments at '&'. The secret is referenced as :latest, so a rotated password is picked up by new instances. Hikari capped at 5 for db-f1-micro's ~25 connections. The redeploy check used the same image, which still produced a new revision.
 - Next: F12 (needs GCP step 9 and the repo on GitHub)
+
+## Session 14 — 2026-12-11 — F12 CI/CD pipeline
+- Outcome: done
+- What changed: .github/actions/gate (shared CI gate), .github/workflows/ci.yml (PRs to main) and deploy.yml (push to main: gate, WIF auth, push SHA-tagged images, deploy api then web, smoke test); scripts/smoke.sh; init.sh executable in git; docs/deploy.md CI/CD section. GitHub: repo made public (by the user), branch protection on main requiring "init.sh gate", enforced for admins.
+- Tests added: scripts/smoke.sh (checked against prod and a wrong URL). The workflows themselves were tested on GitHub: green PR, planted red PR blocked, merge, deploy.
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T18:56Z | 5fc677b. CI 48848843828 success; planted failure 48849879704 failed and the merge was refused; revert 48850605114 success; deploy 48851336538 success with smoke test PASSED; prod on :5fc677b… with its own service accounts.
+- Decisions made (and why): the repo went public because a free account can't protect branches of a private repo, and "blocks merge on failure" needs that. The deploy is one job so the images the gate tested are the ones pushed. Full commit SHA as the image tag. Docs and state-only commits don't redeploy (paths-ignore), but CI still runs on their PRs, since the check is required. PR 1 was squash-merged so main never held the planted failure.
+- Mistakes: `git revert -q` isn't valid, so the first revert didn't happen while the summary said it had; caught and fixed before relying on it. Earlier, a stray file from a cmd.exe redirect was committed in F11 (fixed in 279fe8d); now checking what `git add` picks up before each commit.
+- Next: none (all 12 features done)

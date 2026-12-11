@@ -2,25 +2,26 @@
 
 Overwritten at the end of every session. The next session reads this right after `progress.md`.
 
-Last updated: 2026-12-11 (session 13, F11 done)
+Last updated: 2026-12-11 (session 14, F12 done; all features done)
 
 ## Current state
-- F01–F11 done. Production runs the full app on Cloud Run with Cloud SQL, at image `96df386`:
-  - web https://streakly-web-osfsbtkmyq-ew.a.run.app (revision streakly-web-00002-d6c, service account streakly-web@)
-  - api https://streakly-api-osfsbtkmyq-ew.a.run.app (revision streakly-api-00003-wrq, service account streakly-api@)
-- **Prod config:** the API gets `SPRING_DATASOURCE_URL` (Cloud SQL connector) and `_USERNAME` from an env-vars file, and `SPRING_DATASOURCE_PASSWORD` from Secret Manager (`db-password:latest`). `docs/deploy.md` has the exact commands.
-- **Cloud SQL bills while it runs.** It was left RUNNABLE at the end of session 13 unless the user stopped it. Stop and start commands are in `docs/deploy.md`.
-- `./init.sh` passes all steps: backend (78 tests), frontend (47 Vitest), images, e2e (6 Playwright).
-- Prod data: empty at the end of session 13 (test habits deleted).
+- **All 12 features are done.** Streakly runs in production at https://streakly-web-osfsbtkmyq-ew.a.run.app on Cloud Run and Cloud SQL, deployed by GitHub Actions.
+- **Repo:** https://github.com/r1ne/streakly (public). `main` is protected: the "init.sh gate" check must pass, for admins too. **Every change, including state-file commits, goes through a PR.**
+- **CI:** `ci.yml` runs `./init.sh` on PRs (about 4.5 minutes).
+- **Deploy:** `deploy.yml` runs on push to `main`: gate, then push images tagged with the full SHA, deploy the api then the web app, and smoke-test (about 5 minutes). Commits that only touch `*.md`, `feature-list.json` or `.claude/` don't deploy.
+- **Production:** streakly-api-00004-cq7 and streakly-web-00003-4fw, both on image tag `5fc677b…`. The manual deploy in `docs/deploy.md` remains the fallback.
+- Cloud SQL `streakly-db` was left running at the user's request. It bills while it runs.
 
 ## Next step
-- **F12, CI/CD pipeline.** It has `requires_human: true`. Prerequisite: step 9 of `docs/gcp-setup.md` (Workload Identity Federation for GitHub) is done and the repo is on GitHub.
-- At the start of F12, check read-only: `git remote -v` shows a GitHub remote, and `gcloud iam workload-identity-pools list --location=global` shows the pool. If either is missing, tell the user exactly what, and set F12 to `blocked`.
-- **The deploy workflow will run on Linux,** so the URL can go through `--set-env-vars` there (the `&` problem is Windows-only), but the env-vars file works everywhere. Keep `--service-account` and `--set-secrets` exactly as in `docs/deploy.md`.
-- **e2e in CI:** `init.sh` needs Docker, Java 25 and Node 24. ubuntu-latest has Docker.
+- No feature is left in `feature-list.json`. New work starts by adding features there (with `acceptance` and `verification`).
+- **Candidates from the open issues below:**
+  - make the API private and have the web server call it with an ID token
+  - add a short timeout to the proxy
+  - stop Cloud SQL when it isn't needed
+- **Working on a branch now:** `git switch -c <branch>`, commit, `git push -u origin <branch>`, `gh pr create`, wait for "init.sh gate", then `gh pr merge --squash`.
 
 ## Files touched last session
-- backend/{pom.xml,src/main/resources/application.yml,src/test/java/dev/streakly/CloudSqlConnectorTest.java}, frontend/tests/e2e/habits.spec.ts, docs/deploy.md, feature-list.json, progress.md, session-handoff.md
+- .github/actions/gate/action.yml, .github/workflows/{ci.yml,deploy.yml}, scripts/smoke.sh, init.sh (mode only), docs/deploy.md, feature-list.json, progress.md, session-handoff.md
 
 ## Open issues / things noticed
 - **E2E and the dev database:** the e2e suite runs against the same `streakly_db-data` volume as local development. Tests only touch habits with their own prefix and clean up, but a test killed mid-run can leave an `e2e …` habit behind. Delete it by hand.
@@ -29,7 +30,9 @@ Last updated: 2026-12-11 (session 13, F11 done)
 - **Check-in loading:** the list loads every check-in ever, in one query. Fine for a single user.
 - **Docker Desktop:** it's a per-user install (`%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`) and doesn't start on its own after a restart.
 - **Test contexts:** three Spring test contexts start three Postgres containers per run, about 3 s each.
-- **Cloud Run API is public.** The web server could call it with an ID token instead (`--no-allow-unauthenticated`). Decide in F12 or later.
+- **Cloud Run API is public.** The web server could call it with an ID token instead (`--no-allow-unauthenticated`). Not done yet.
+- **Commit hygiene:** check what `git add -A` picks up before committing. In F11, a stray empty file from a cmd.exe redirect (`>=ERROR)`) got committed and pushed.
+- **Public repo:** commit author emails are visible in the history. For future commits the user may switch to their GitHub no-reply address.
 - **gcloud from Git Bash or PowerShell on Windows** goes through cmd.exe: `&`, `>`, `<` and `|` inside arguments break it. Use files (`--env-vars-file`) or filters without those characters.
 - **Local data:** `init.sh` cleanup runs `docker compose --profile app down`, which also stops a `db` started by hand. Data stays in the volume.
 - **Warnings, all harmless:**
@@ -38,5 +41,4 @@ Last updated: 2026-12-11 (session 13, F11 done)
   - Vitest prints "<Suspense> is an experimental feature" from `mountSuspended`.
 
 ## Human actions pending
-- **For F12:** step 9 of `docs/gcp-setup.md` (Workload Identity Federation for GitHub) and pushing the repo to GitHub.
-- **Cost:** stop Cloud SQL when not using the app (`gcloud sql instances patch streakly-db --activation-policy=NEVER`).
+- None. Optional: stop Cloud SQL when not using the app (`gcloud sql instances patch streakly-db --activation-policy=NEVER`).

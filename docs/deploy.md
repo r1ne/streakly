@@ -196,3 +196,4 @@ Deleting the database instance removes all habits for good. It's in "Cleaning up
 | 2026-12-11 | 7b45929 | streakly-api-00001-kn6 | streakly-web-00001-xw7 |
 | 2026-12-11 | 96df386 | streakly-api-00002-z5l | streakly-web-00002-d6c |
 | 2026-12-11 | 96df386 | streakly-api-00003-wrq (redeploy check, same image) | streakly-web-00002-d6c |
+| 2026-12-11 | 5fc677b (deploy.yml run 48851336538) | streakly-api-00004-cq7 | streakly-web-00003-4fw |
