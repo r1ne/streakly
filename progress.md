@@ -80,3 +80,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T09:07Z | 2a27ca3. Planted failures (no unique, no cascade) each failed the matching test. Local spring-boot:run and the compose stack both show db UP.
 - Decisions made (and why): no JPA entities yet, since Habit and CheckIn belong to F06/F07; the schema is tested with plain SQL instead. No datasource URL in application.yml, so a container without SPRING_DATASOURCE_* fails fast instead of silently using localhost. Two test contexts (web on a random port, and plain) mean two Postgres containers per run; acceptable at ~3 s each.
 - Next: F06
+
+## Session 7 — 2026-12-11 — F06 Habits API
+- Outcome: done
+- What changed: baseline was red at start because Docker Desktop wasn't running (now a per-user install at %LOCALAPPDATA%\Programs\DockerDesktop); started it, gate green. Added habit/ (Habit entity, HabitName rule, HabitRepository oldest-first query, HabitService, HabitController, DTO records) and web/ApiExceptionHandler (ProblemDetail for domain and framework errors, including unknown paths).
+- Tests added: HabitNameTest (10 unit tests: strip, blank/null, 60/61, trim-then-length, emoji counted as one); HabitApiIT (25 MockMvc tests on Testcontainers covering POST, GET, PATCH, DELETE, malformed input and unknown paths).
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:27Z | 9dc0786. Planted failures (no strip, no limit, newest-first) each failed the matching tests. Live through the web proxy: 201/200/204, 400 and 404 as application/problem+json.
+- Decisions made (and why): the name rule lives in a plain record (HabitName) so it is unit-tested without Spring, as AGENTS.md asks. Length counts code points to match Postgres varchar. createdAt is set in Java truncated to microseconds, so the POST response equals later reads. One advice class extends ResponseEntityExceptionHandler, so every error, Spring's own included, is ProblemDetail; this also replaces the Whitelabel 404 the user saw on the API root. last7Days is built in the service with done=false; F07 replaces it.
+- Next: F07

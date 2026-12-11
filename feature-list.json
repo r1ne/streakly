@@ -121,7 +121,7 @@
       "depends_on": [
         "F05"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Create, list, rename and delete habits per the API contract. For now the list returns currentStreak 0, longestStreak 0 and last7Days all false; F07 fills them in.",
       "acceptance": [
@@ -135,7 +135,8 @@
       "verification": [
         "./init.sh"
       ],
-      "notes": ""
+      "notes": "habit/ package: Habit entity, HabitName (pure rule: strip, not blank, <= 60 code points), HabitService, thin HabitController, DTO records. web/ApiExceptionHandler extends ResponseEntityExceptionHandler, so domain and framework errors (missing/malformed today, bad JSON, non-numeric id, unknown paths) are all ProblemDetail; unknown paths no longer show the Whitelabel page. POST also sets Location. Name is validated before the habit lookup, so PATCH with a bad name on an unknown id gives 400.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:27Z | 9dc0786 (verification). ./mvnw verify -> 42 tests, 0 failures: HabitNameTest 10, HabitApiIT 25, HealthEndpointIT 1, SchemaIT 6. Planted failures: no strip -> 3 HabitNameTest failures; limit raised -> 2 HabitNameTest failures; newest-first sort -> HabitApiIT.listReturnsHabitsOldestFirstWithEmptyStreaks fails. Live via compose + web proxy: POST 201 with Location and trimmed name, GET 7 last7Days from today-6, PATCH 200, DELETE 204, blank name 400 application/problem+json, unknown id 404 application/problem+json, page 'Backend: up'."
     },
     {
       "id": "F07",
