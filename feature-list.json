@@ -170,7 +170,7 @@
         "F02",
         "F06"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Main page lists habits (fetched server-side with useFetch on first load) with a form to add one, inline rename and delete with a confirmation step. Send the browser's local date as today.",
       "acceptance": [
@@ -184,7 +184,8 @@
       "verification": [
         "./init.sh"
       ],
-      "notes": "SSR renders with the server's date; refetch on mount with the browser's date so the client is the source of truth for 'today'."
+      "notes": "SSR renders with the server's date; refetch on mount with the browser's date so the client is the source of truth for 'today'. Implemented in app/composables/useHabits.ts: today = useState (server date during SSR, same value at hydration), set to toLocalIsoDate() on mount; the reactive useFetch query refetches only if the date differs. pages/index.vue + components AddHabitForm and HabitRow; plain Vue + scoped CSS. No client-side name validation: the API's ProblemDetail detail is shown (utils/problem.ts). Delete confirmation is inline and focuses Cancel. Browser network panels show a DELETE 204 as ERR_ABORTED because the empty body is never read; headers are clean and identical to the API's.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:49Z | 6149fc4 (verification). Vitest 31 tests in 8 files: localDate (6, incl. 23:59:59/00:00 local midnight, America/Los_Angeles and Pacific/Kiritimati where UTC differs), problem (4), AddHabitForm (3), HabitRow (5), HabitsPage (4), plus the F02 tests. Planted failures: toISOString date -> 4 localDate failures; no Escape handler -> 1 HabitRow failure; delete without confirmation -> 2 HabitRow failures. In-app browser on the compose stack: empty name -> 'Name must not be blank.' next to the form; '  Read 10 pages  ' added as 'Read 10 pages' with a window marker surviving (no reload); rename saved on Enter, cancelled on Escape; delete confirmation in page (Cancel focused), confirm -> empty state; GET /api/habits?today=2026-12-11 = browser local date (Asia/Yerevan); fresh load shows no console errors or hydration warnings."
     },
     {
       "id": "F09",

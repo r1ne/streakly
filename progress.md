@@ -98,3 +98,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:38Z | 52c12de. 77 tests. Four planted failures each caught. Live via the web proxy: ticks, streaks, untick and the future-day 400 behave per contract.
 - Decisions made (and why): PUT is one SQL upsert rather than read-then-insert, so concurrent ticks can't hit the unique constraint. The list loads all check-ins in one query and groups them in memory (fine at single-user scale; could filter by day range later). Query count is proven with Hibernate statistics toggled at runtime, so no extra test context. A check-in after today (allowed by the +1 slack) counts toward longest, not current, which follows the rules as written.
 - Next: F08
+
+## Session 9 — 2026-12-11 — F08 Frontend: manage habits
+- Outcome: done
+- What changed: frontend gets pages/index.vue (NuxtPage in app.vue), components AddHabitForm and HabitRow (inline rename with Enter/Escape, in-page delete confirmation), composables/useHabits (SSR useFetch keyed 'habits', today via useState, browser date on mount), utils localDate and problem, types/habit.ts.
+- Tests added: localDate.test.ts (time zones via process.env.TZ, local midnight, UTC-differs cases, rollovers), problem.test.ts, AddHabitForm/HabitRow/HabitsPage .nuxt tests (registerEndpoint stand-in API). 31 Vitest tests.
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:49Z | 6149fc4. Three planted failures each caught. Clicked through in the in-app browser against the compose stack: add, validation error, rename Enter/Escape, delete confirm/cancel, empty state, no console errors or hydration warnings.
+- Decisions made (and why): no client-side validation, so the API stays the single source of name rules and messages. today uses useState so SSR and hydration agree, and refetches only when the browser's date differs. The delete confirmation focuses Cancel so a stray Enter is harmless. A DELETE 204 shows as ERR_ABORTED in browser network logs (body never read); checked headers, not a bug.
+- Next: F09
