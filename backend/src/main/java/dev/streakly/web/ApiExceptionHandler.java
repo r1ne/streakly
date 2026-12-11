@@ -1,5 +1,6 @@
 package dev.streakly.web;
 
+import dev.streakly.checkin.FutureDayException;
 import dev.streakly.habit.HabitNotFoundException;
 import dev.streakly.habit.InvalidHabitNameException;
 import org.springframework.http.HttpStatus;
@@ -24,6 +25,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(HabitNotFoundException.class)
   ProblemDetail habitNotFound(HabitNotFoundException e) {
     return problem(HttpStatus.NOT_FOUND, "Habit not found", e.getMessage());
+  }
+
+  @ExceptionHandler(FutureDayException.class)
+  ProblemDetail futureDay(FutureDayException e) {
+    return problem(HttpStatus.BAD_REQUEST, "Day is in the future", e.getMessage());
   }
 
   private static ProblemDetail problem(HttpStatus status, String title, String detail) {

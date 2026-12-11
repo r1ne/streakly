@@ -145,7 +145,7 @@
       "depends_on": [
         "F06"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "PUT and DELETE check-ins per the contract. Add a pure StreakCalculator and use it to fill currentStreak, longestStreak and last7Days in the list endpoint. Load check-ins for all habits in one query, not one per habit.",
       "acceptance": [
@@ -159,7 +159,8 @@
       "verification": [
         "./init.sh"
       ],
-      "notes": "Streak rules are in AGENTS.md. Don't invent new ones."
+      "notes": "Streak rules are in AGENTS.md. Don't invent new ones. streak/StreakCalculator is a pure static function (current, longest, last7Days). checkin/FutureDayRule uses an injected Clock (bean in StreaklyApiApplication) and the UTC date + 1. PUT is a single 'insert ... on conflict (habit_id, day) do nothing', so it is idempotent and race-safe; DELETE is a single delete. Input is checked before the habit lookup, so a future day on an unknown habit gives 400. HabitService.list runs 2 queries (habits, then all check-ins) and groups in memory. A check-in after today counts toward longest but not current.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:38Z | 52c12de (verification). ./mvnw verify -> 77 tests, 0 failures: unit 31 (StreakCalculatorTest 16, FutureDayRuleTest 5, HabitNameTest 10), IT 46 (CheckInApiIT 14, HabitApiIT 25, HealthEndpointIT 1, SchemaIT 6). Query count: CheckInApiIT.theListUsesTheSameNumberOfQueriesWhateverTheNumberOfHabits asserts 2 prepared statements for 1 and for 6 habits (Hibernate statistics). Planted failures: no yesterday fallback -> 2 StreakCalculatorTest failures; per-habit query -> query-count test fails; no +1 slack -> 2 FutureDayRuleTest failures; insert without on conflict -> double-PUT test fails. Live via compose + web proxy: PUT yesterday, today, today -> 204 x3; GET current 2 longest 2 last7 '.....xx'; DELETE today -> 204, current 1; PUT UTC today + 2 -> 400 application/problem+json 'Day is in the future'."
     },
     {
       "id": "F08",
