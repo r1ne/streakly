@@ -10,15 +10,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 
 /** Boots the whole app on a random port and calls the health endpoint over real HTTP. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-class HealthEndpointTest {
+@Import(TestcontainersConfiguration.class)
+class HealthEndpointIT {
 
   @LocalServerPort int port;
 
   @Test
-  void healthReturns200WithStatusUp() throws Exception {
+  void healthIsUpAndIncludesTheDatabase() throws Exception {
     HttpResponse<String> response =
         HttpClient.newHttpClient()
             .send(
@@ -28,5 +30,6 @@ class HealthEndpointTest {
 
     assertThat(response.statusCode()).isEqualTo(200);
     assertThat(response.body()).contains("\"status\":\"UP\"");
+    assertThat(response.body()).contains("\"db\":{\"status\":\"UP\"}");
   }
 }

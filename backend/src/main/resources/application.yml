@@ -1,6 +1,13 @@
 spring:
   application:
     name: streakly-api
+  # No datasource URL here: containers and Cloud Run supply SPRING_DATASOURCE_URL,
+  # _USERNAME and _PASSWORD; ./mvnw spring-boot:run uses application-local.yml.
+  jpa:
+    hibernate:
+      # Flyway owns the schema; Hibernate only checks that the entities match it.
+      ddl-auto: validate
+    open-in-view: false
 
 server:
   # Cloud Run injects PORT; locally the API runs on 8080.
@@ -11,3 +18,7 @@ management:
     web:
       exposure:
         include: health
+  endpoint:
+    health:
+      # Show each component's status (e.g. db), never its details.
+      show-components: always

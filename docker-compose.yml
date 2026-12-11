@@ -28,6 +28,12 @@ services:
     image: streakly-api:local
     environment:
       PORT: "8080"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/streakly
+      SPRING_DATASOURCE_USERNAME: streakly
+      SPRING_DATASOURCE_PASSWORD: streakly
+    depends_on:
+      db:
+        condition: service_healthy
     # Not published on the host: web reaches it as http://api:8080, and host port
     # 8080 stays free for a local ./mvnw spring-boot:run.
     expose:

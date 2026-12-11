@@ -1,0 +1,7 @@
+# Local development against the compose db: `docker compose up -d db`.
+# Dev-only credentials, the same as in docker-compose.yml. Production uses Secret Manager.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/streakly
+    username: streakly
+    password: streakly

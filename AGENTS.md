@@ -93,7 +93,7 @@ docs/deploy.md      deploy and rollback commands (written by the agent)
 
 ```bash
 docker compose up -d db                        # local Postgres on :5432
-(cd backend && ./mvnw spring-boot:run)         # API on :8080
+(cd backend && ./mvnw spring-boot:run)         # API on :8080, "local" profile → needs the compose db above
 (cd frontend && npm run dev)                   # UI on :3000, NUXT_API_BASE=http://localhost:8080
 (cd backend && ./mvnw verify)                  # format check + unit + integration tests
 (cd frontend && npm run lint && npm run typecheck && npm run test:unit)
