@@ -116,3 +116,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:59Z | 6912f53. Three planted failures each caught. In-app browser on the compose stack: streak 2 after ticking yesterday and today, 1 after unticking today; real rollback with the api container stopped; 375px with no horizontal scroll; clean console on load.
 - Decisions made (and why): streaks are refetched after each toggle instead of recomputed in the browser, so the server stays the only place streak rules live. The list is replaced, not mutated, because useFetch data is a shallow ref (mutating it didn't re-render; a test caught it). A day ignores clicks while its request is in flight, so a double-click can't send PUT then DELETE.
 - Next: F10
+
+## Session 11 — 2026-12-11 — F10 End-to-end tests
+- Outcome: done
+- What changed: @playwright/test 1.66 (devDependency); frontend/playwright.config.ts (Chromium, baseURL from BASE_URL, forbidOnly, retries 0); tests/e2e/fixtures.ts (per-test name prefix with cleanup, console guard, row/day helpers); habits.spec.ts (add + reload, rename, delete, empty-name error); streaks.spec.ts (today 1 -> 0, yesterday + today = 2 after reload). eslint.config.mjs ignores Playwright output. init.sh step 5 was already in place and is now active.
+- Tests added: 6 Playwright tests.
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T17:22Z | 2a2c34a. Planted: toggleDay without refresh() in the web image -> the 2 streak tests fail; a spec expecting streak 3 -> ./init.sh exits 1 with no RESULT line. No e2e habits left in the db.
+- Decisions made (and why): tests share the dev database, so each uses a unique name prefix and deletes its habits, and none assumes an empty list. Today/yesterday come from aria-current="date", not date maths in the test. retries 0 so flakiness shows. The lint ignore was found by the planted-failure run: a failed run leaves a minified HTML report that `eslint .` then tried to lint.
+- Next: F11 (needs GCP steps 6–8 from the user first)

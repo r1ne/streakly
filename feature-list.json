@@ -220,7 +220,7 @@
         "F03",
         "F09"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Playwright tests in frontend/tests/e2e run against the docker compose stack on http://localhost:3000. Each test starts from an empty database (truncate through a test-only script or a fresh compose volume; no test endpoint in the production API).",
       "acceptance": [
@@ -234,7 +234,8 @@
       "verification": [
         "./init.sh"
       ],
-      "notes": ""
+      "notes": "Playwright 1.66 (Chromium) in frontend/tests/e2e against the compose stack; init.sh step 5 (already present) starts the stack, installs Chromium and runs the suite. fixtures.ts: each test gets a unique 'e2e <title> <random>' name prefix and deletes its habits afterwards (tests share the dev db volume and never assume an empty list); an auto fixture fails a test on page errors, hydration mismatches or Vue warnings. Today and yesterday are found via aria-current=\"date\", so no test computes dates. forbidOnly and retries 0 in playwright.config.ts. eslint.config.mjs now ignores playwright-report/ and test-results/: a failed e2e run left a minified HTML report that broke lint on the next run.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T17:22Z | 2a2c34a (verification). 6 Playwright tests passed (3.4s): add + reload, rename with Enter, delete with confirmation, empty-name validation, tick/untick today 1->0, yesterday+today = 2 kept after reload. Planted failures: toggleDay without refresh() in the web image -> exactly the 2 streak tests fail; a spec expecting streak 3 -> ./init.sh exit 1, 'init.sh FAILED', no RESULT line. 0 'e2e %' habits left in the db after runs."
     },
     {
       "id": "F11",
