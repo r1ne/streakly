@@ -2,30 +2,33 @@
 
 Overwritten at the end of every session. The next session reads this right after `progress.md`.
 
-Last updated: 2026-12-11 (session 9, F08 done)
+Last updated: 2026-12-11 (session 10, F09 done)
 
 ## Current state
-- F01–F08 done. The backend is complete. The frontend main page lists habits and lets you add, rename (Enter saves, Escape cancels) and delete (in-page confirmation) them. It shows the API's ProblemDetail messages and an empty state.
-- **How the page works:**
-  - `app/composables/useHabits.ts` returns `{ habits, error, today, refresh, create, rename, remove }`.
-  - `today` is the browser's local date, set on mount. The SSR render uses the server's date.
-  - Every change calls `refresh()`.
-- `./init.sh` passes with steps 0–4: 77 backend tests and 31 Vitest tests. Only e2e waits, for F10.
-- Cloud Run still runs the F04 revision. **Don't redeploy the API before F11.**
+- F01–F09 done. The app is feature-complete for the MVP: add, rename and delete habits, tick the last 7 days, and see current and longest streaks.
+- **How toggling works:** `useHabits.toggleDay(id, day, done)` flips the day in the list at once, sends `PUT` or `DELETE /api/habits/{id}/check-ins/{day}`, and on success refetches the list so the server's streaks show. On failure it flips the day back and rethrows; `HabitRow` shows "Couldn't save Tue 8 Dec: <detail>".
+- **Selectors useful for e2e:** each day is a `<button data-testid="day-toggle">` with `aria-pressed` and an accessible name like "Read, Tue 8 Dec"; today's has `aria-current="date"`. The streak line is `data-testid="streaks"` with text `Current streak: N · Longest: M`. Rows are `data-testid="habit-row"`, names `data-testid="habit-name"`, the add form is labelled "New habit", empty state is `data-testid="empty-state"`. Rename and Delete buttons are named "Rename <name>" and "Delete <name>"; the confirm button is "Yes, delete".
+- `./init.sh` passes with steps 0–4: 77 backend tests and 47 Vitest tests. Step 5 (e2e) waits for F10.
+- Cloud Run still runs the F04 revision. **Don't redeploy before F11.**
 
 ## Next step
-- **F09, Frontend: weekly grid and streaks.**
-  - In `HabitRow`, add 7 day toggle buttons from `habit.last7Days` (weekday labels), plus `currentStreak` and `longestStreak`. The row's `habit` prop is currently typed `Habit`; widen it to `HabitSummary`.
-  - A toggle calls `PUT` or `DELETE /api/habits/{id}/check-ins/{day}`. It updates optimistically and rolls back with an error message if the call fails.
-  - Use real `<button>` elements with `aria-pressed` and an `aria-label` like "Read, Tue 8 Dec". Format the label from the `YYYY-MM-DD` string without going through UTC: parse the parts, or use `new Date(y, m-1, d)`.
-  - It must be usable at 375px. Check the console for hydration warnings in the in-app browser.
-- **Streak update on toggle:** after a toggle, either refetch (the server computes streaks) or recompute locally. Refetching keeps one source of truth.
+- **F10, End-to-end tests** (Playwright, TypeScript, against the compose stack on :3000). Acceptance:
+  - add a habit, see it, reload, still there
+  - tick today → streak 1; untick → 0
+  - tick yesterday and today → streak 2
+  - rename and delete a habit
+  - empty name shows a validation error
+  - `init.sh` runs the suite and fails if any test fails
+- Playwright is a new dependency (`@playwright/test`); say why in the commit message. Browsers need `npx playwright install chromium`; decide how `init.sh` handles that.
+- Tests share one database. Give each test a unique habit name and delete what it creates, or don't assume an empty list.
+- "Today" in the browser is the machine's local date. Use the `aria-current="date"` button for today and the one before it for yesterday rather than computing dates in the test.
 
 ## Files touched last session
-- frontend/app/{app.vue,pages/index.vue,components/AddHabitForm.vue,components/HabitRow.vue,composables/useHabits.ts,utils/localDate.ts,utils/problem.ts,types/habit.ts}, frontend/tests/unit/{localDate,problem}.test.ts, {AddHabitForm,HabitRow,HabitsPage}.nuxt.test.ts, feature-list.json, progress.md, session-handoff.md
+- frontend/app/{utils/dayLabel.ts,composables/useHabits.ts,components/HabitRow.vue,pages/index.vue}, frontend/tests/unit/{dayLabel.test.ts,HabitRow.nuxt.test.ts,HabitsPage.nuxt.test.ts}, feature-list.json, progress.md, session-handoff.md
 
 ## Open issues / things noticed
-- **Browser network log:** a `DELETE` 204 shows as `ERR_ABORTED` in browser network logs (the empty body is never read). The headers match the API's. It's harmless, and not a console error.
+- **Slow 502 locally when the api container is stopped:** the proxy answers 502 after ~10 s because Docker's DNS takes ~4 s to fail each lookup of `api`. The UI rolls back correctly, just late. Cloud Run calls a fixed https URL, so this is local only. A short timeout on `proxyRequest` (F02 code) would fix it if it matters.
+- **Browser network log:** a `DELETE` or `PUT` 204 shows as `ERR_ABORTED` (the empty body is never read). Harmless; not a console error.
 - **Check-in loading:** the list loads every check-in ever, in one query. Fine for a single user.
 - **Docker Desktop:** it's a per-user install (`%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`) and doesn't start on its own after a restart.
 - **Test contexts:** three Spring test contexts start three Postgres containers per run, about 3 s each.
@@ -40,4 +43,4 @@ Last updated: 2026-12-11 (session 9, F08 done)
   - Vitest prints "<Suspense> is an experimental feature" from `mountSuspended`.
 
 ## Human actions pending
-- None for F09–F10. GCP steps 6–8 of `docs/gcp-setup.md` are needed before F11 (Cloud SQL bills while it exists, so create it when F11 starts).
+- None for F10. GCP steps 6–8 of `docs/gcp-setup.md` are needed before F11 (Cloud SQL bills while it exists, so create it when F11 starts).

@@ -195,7 +195,7 @@
         "F07",
         "F08"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Each habit row shows the last 7 days as toggle buttons (weekday labels), the current streak and the longest streak. Toggling calls PUT or DELETE and updates optimistically, rolling back on error.",
       "acceptance": [
@@ -209,7 +209,8 @@
       "verification": [
         "./init.sh"
       ],
-      "notes": ""
+      "notes": "Day labels come from utils/dayLabel.ts: YYYY-MM-DD parts plus new Date(y, m-1, d) for the weekday, never UTC, with fixed English names so SSR and hydration match. useHabits.toggleDay(id, day, done) flips the day at once (replacing the list, since useFetch data is a shallow ref), sends PUT or DELETE, rolls back and rethrows on failure, and refreshes on success so streaks stay server-computed. HabitRow ignores a second click on a day still saving. With the local API container stopped, the proxy's 502 takes ~10 s because Docker DNS takes ~4 s to fail per lookup (proxy is F02 code, left as is).",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:59Z | 6912f53 (verification). Vitest 47 tests in 9 files: dayLabel (8, incl. same weekday in UTC, America/Los_Angeles, Pacific/Kiritimati, Asia/Yerevan), HabitRow grid (5: buttons with aria-pressed/aria-label/aria-current, streak text, tick and untick calls, double-click ignored, error message), HabitsPage toggles (3: optimistic before PUT resolves, untick, rollback on 500 ProblemDetail). Planted failures: no rollback -> 1 failure; weekday via new Date(iso) -> Los_Angeles case fails; no aria-pressed -> 4 failures. In-app browser on the compose stack: tick Thu+Fri -> 'Current streak: 2 · Longest: 2'; untick Fri -> 1 (yesterday fallback); fresh load has no console messages; API container stopped -> day flips back and 'Couldn't save Fri 11 Dec: The API is not reachable.'; 375px: scrollWidth 375, day buttons 43x44 px, grid right edge 351 px."
     },
     {
       "id": "F10",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { habits, error, create, rename, remove } = await useHabits()
+const { habits, error, create, rename, remove, toggleDay } = await useHabits()
 </script>
 
 <template>
@@ -34,6 +34,7 @@ const { habits, error, create, rename, remove } = await useHabits()
         :habit="habit"
         :rename="rename"
         :remove="remove"
+        :toggle-day="toggleDay"
       />
     </ul>
   </section>

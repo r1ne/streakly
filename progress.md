@@ -107,3 +107,12 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:49Z | 6149fc4. Three planted failures each caught. Clicked through in the in-app browser against the compose stack: add, validation error, rename Enter/Escape, delete confirm/cancel, empty state, no console errors or hydration warnings.
 - Decisions made (and why): no client-side validation, so the API stays the single source of name rules and messages. today uses useState so SSR and hydration agree, and refetches only when the browser's date differs. The delete confirmation focuses Cancel so a stray Enter is harmless. A DELETE 204 shows as ERR_ABORTED in browser network logs (body never read); checked headers, not a bug.
 - Next: F09
+
+## Session 10 — 2026-12-11 — F09 Frontend: weekly grid and streaks
+- Outcome: done
+- What changed: utils/dayLabel.ts (weekday/day/month from YYYY-MM-DD, no UTC); useHabits.toggleDay (optimistic flip, PUT/DELETE, rollback and rethrow on failure, refresh on success); HabitRow shows 7 day toggle buttons (aria-pressed, aria-label "Read, Tue 8 Dec", aria-current on today) and "Current streak: N · Longest: M"; index.vue passes toggleDay.
+- Tests added: dayLabel.test.ts; HabitRow grid tests; HabitsPage toggle tests with stand-in PUT/DELETE/GET endpoints (optimistic, untick, rollback on a 500 ProblemDetail). 47 Vitest tests.
+- init.sh: PASSED
+- Evidence: RESULT: PASSED | ran: harness toolchain backend frontend images | not built yet: e2e | 2026-12-11T16:59Z | 6912f53. Three planted failures each caught. In-app browser on the compose stack: streak 2 after ticking yesterday and today, 1 after unticking today; real rollback with the api container stopped; 375px with no horizontal scroll; clean console on load.
+- Decisions made (and why): streaks are refetched after each toggle instead of recomputed in the browser, so the server stays the only place streak rules live. The list is replaced, not mutated, because useFetch data is a shallow ref (mutating it didn't re-render; a test caught it). A day ignores clicks while its request is in flight, so a double-click can't send PUT then DELETE.
+- Next: F10

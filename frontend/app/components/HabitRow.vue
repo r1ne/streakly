@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { Habit } from '~/types/habit'
+import type { DayStatus, HabitSummary } from '~/types/habit'
 
 const props = defineProps<{
-  habit: Habit
+  habit: HabitSummary
   rename: (id: number, name: string) => Promise<void>
   remove: (id: number) => Promise<void>
+  toggleDay: (id: number, day: string, done: boolean) => Promise<void>
 }>()
 
 type Mode = 'view' | 'edit' | 'confirm-delete'
@@ -46,6 +47,27 @@ async function saveEdit() {
   }
 }
 
+/** Days with a request in flight; a second click on one of them is ignored. */
+const pendingDays = ref(new Set<string>())
+
+async function onDayClick(status: DayStatus) {
+  if (pendingDays.value.has(status.day)) return
+  pendingDays.value.add(status.day)
+  errorMessage.value = ''
+  try {
+    await props.toggleDay(props.habit.id, status.day, !status.done)
+  }
+  catch (error) {
+    const { weekday, day, month } = dayParts(status.day)
+    errorMessage.value = `Couldn't save ${weekday} ${day} ${month}: ${problemMessage(error)}`
+  }
+  finally {
+    pendingDays.value.delete(status.day)
+  }
+}
+
+const lastIndex = computed(() => props.habit.last7Days.length - 1)
+
 async function askDelete() {
   errorMessage.value = ''
   mode.value = 'confirm-delete'
@@ -75,75 +97,112 @@ async function confirmDelete() {
     class="habit"
     data-testid="habit-row"
   >
-    <template v-if="mode === 'edit'">
-      <label
-        class="visually-hidden"
-        :for="`habit-name-${habit.id}`"
-      >Rename {{ habit.name }}</label>
-      <input
-        :id="`habit-name-${habit.id}`"
-        ref="nameInput"
-        v-model="draft"
-        class="habit__input"
-        type="text"
-        autocomplete="off"
-        :disabled="pending"
-        @keydown.enter.prevent="saveEdit"
-        @keydown.esc.prevent="cancelEdit"
-      >
-      <span class="habit__hint">Enter to save, Esc to cancel</span>
-    </template>
+    <div class="habit__top">
+      <template v-if="mode === 'edit'">
+        <label
+          class="visually-hidden"
+          :for="`habit-name-${habit.id}`"
+        >Rename {{ habit.name }}</label>
+        <input
+          :id="`habit-name-${habit.id}`"
+          ref="nameInput"
+          v-model="draft"
+          class="habit__input"
+          type="text"
+          autocomplete="off"
+          :disabled="pending"
+          @keydown.enter.prevent="saveEdit"
+          @keydown.esc.prevent="cancelEdit"
+        >
+        <span class="habit__hint">Enter to save, Esc to cancel</span>
+      </template>
 
-    <template v-else>
-      <span
-        class="habit__name"
-        data-testid="habit-name"
-      >{{ habit.name }}</span>
-      <div
-        v-if="mode === 'view'"
-        class="habit__actions"
+      <template v-else>
+        <span
+          class="habit__name"
+          data-testid="habit-name"
+        >{{ habit.name }}</span>
+        <div
+          v-if="mode === 'view'"
+          class="habit__actions"
+        >
+          <button
+            type="button"
+            :aria-label="`Rename ${habit.name}`"
+            @click="startEdit"
+          >
+            Rename
+          </button>
+          <button
+            type="button"
+            class="danger"
+            :aria-label="`Delete ${habit.name}`"
+            @click="askDelete"
+          >
+            Delete
+          </button>
+        </div>
+        <div
+          v-else
+          class="habit__confirm"
+          role="group"
+          :aria-label="`Confirm deleting ${habit.name}`"
+        >
+          <span>Delete “{{ habit.name }}”?</span>
+          <button
+            type="button"
+            class="danger"
+            :disabled="pending"
+            @click="confirmDelete"
+          >
+            Yes, delete
+          </button>
+          <button
+            ref="cancelDeleteButton"
+            type="button"
+            :disabled="pending"
+            @click="mode = 'view'"
+          >
+            Cancel
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <div
+      class="habit__days"
+      role="group"
+      :aria-label="`${habit.name}, last 7 days`"
+    >
+      <button
+        v-for="(status, index) in habit.last7Days"
+        :key="status.day"
+        type="button"
+        class="day"
+        :class="{ 'day--done': status.done, 'day--today': index === lastIndex }"
+        :aria-pressed="status.done ? 'true' : 'false'"
+        :aria-label="dayLabel(habit.name, status.day)"
+        :aria-current="index === lastIndex ? 'date' : undefined"
+        data-testid="day-toggle"
+        @click="onDayClick(status)"
       >
-        <button
-          type="button"
-          :aria-label="`Rename ${habit.name}`"
-          @click="startEdit"
-        >
-          Rename
-        </button>
-        <button
-          type="button"
-          class="danger"
-          :aria-label="`Delete ${habit.name}`"
-          @click="askDelete"
-        >
-          Delete
-        </button>
-      </div>
-      <div
-        v-else
-        class="habit__confirm"
-        role="group"
-        :aria-label="`Confirm deleting ${habit.name}`"
-      >
-        <span>Delete “{{ habit.name }}”?</span>
-        <button
-          type="button"
-          class="danger"
-          :disabled="pending"
-          @click="confirmDelete"
-        >
-          Yes, delete
-        </button>
-        <button
-          ref="cancelDeleteButton"
-          type="button"
-          :disabled="pending"
-          @click="mode = 'view'"
-        >
-          Cancel
-        </button>
-      </div>
-    </template>
+        <span
+          class="day__weekday"
+          aria-hidden="true"
+        >{{ dayParts(status.day).weekday }}</span>
+        <span
+          class="day__number"
+          aria-hidden="true"
+        >{{ status.done ? '✓' : dayParts(status.day).day }}</span>
+      </button>
+    </div>
+
+    <p
+      class="habit__streaks"
+      data-testid="streaks"
+    >
+      Current streak: <strong>{{ habit.currentStreak }}</strong> · Longest: <strong>{{ habit.longestStreak }}</strong>
+    </p>
 
     <p
       v-if="errorMessage"
@@ -157,12 +216,57 @@ async function confirmDelete() {
 
 <style scoped>
 .habit {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid #e4e4e9;
+}
+.habit__top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #e4e4e9;
+}
+.habit__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(2.5rem, 1fr));
+  gap: 0.3rem;
+  max-width: 24rem;
+}
+.day {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  min-height: 2.75rem;
+  padding: 0.25rem 0;
+  font-size: 0.75rem;
+  line-height: 1.1;
+  border: 1px solid #c9c9d1;
+  border-radius: 8px;
+  background: #fff;
+  color: #3a3a44;
+}
+.day__number {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.day--done {
+  border-color: #2f9e44;
+  background: #2f9e44;
+  color: #fff;
+}
+.day--today {
+  outline: 2px solid #3b5bdb;
+  outline-offset: 1px;
+}
+.day:focus-visible {
+  outline: 3px solid #1c7ed6;
+  outline-offset: 2px;
+}
+.habit__streaks {
+  margin: 0;
+  color: #4a4a55;
+  font-size: 0.9rem;
 }
 .habit__name {
   flex: 1;

@@ -35,5 +35,29 @@ export async function useHabits() {
     await refresh()
   }
 
-  return { habits: data, error, today, refresh, create, rename, remove }
+  /** Sets one day's done flag. useFetch data is a shallow ref, so the list is replaced, not mutated. */
+  function setDone(id: number, day: string, done: boolean) {
+    data.value = data.value.map(habit => habit.id !== id
+      ? habit
+      : { ...habit, last7Days: habit.last7Days.map(d => (d.day === day ? { ...d, done } : d)) })
+  }
+
+  /**
+   * Ticks (done = true) or unticks a day. The button flips at once; the server's answer
+   * then refreshes the streaks. If the call fails the day flips back and the error is
+   * rethrown so the row can show it.
+   */
+  async function toggleDay(id: number, day: string, done: boolean) {
+    setDone(id, day, done)
+    try {
+      await $fetch(`/api/habits/${id}/check-ins/${day}`, { method: done ? 'PUT' : 'DELETE' })
+    }
+    catch (error) {
+      setDone(id, day, !done)
+      throw error
+    }
+    await refresh()
+  }
+
+  return { habits: data, error, today, refresh, create, rename, remove, toggleDay }
 }
