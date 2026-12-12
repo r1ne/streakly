@@ -152,3 +152,36 @@ Append-only. One entry per session, newest at the bottom. Copy this template:
 - Decisions made (and why): the repo went public because a free account can't protect branches of a private repo, and "blocks merge on failure" needs that. The deploy is one job so the images the gate tested are the ones pushed. Full commit SHA as the image tag. Docs and state-only commits don't redeploy (paths-ignore), but CI still runs on their PRs, since the check is required. PR 1 was squash-merged so main never held the planted failure.
 - Mistakes: `git revert -q` isn't valid, so the first revert didn't happen while the summary said it had; caught and fixed before relying on it. Earlier, a stray file from a cmd.exe redirect was committed in F11 (fixed in 279fe8d); now checking what `git add` picks up before each commit.
 - Next: none (all 12 features done)
+
+## Session 15 — 2026-12-12 — F13 Accounts: sign up, log in, own habits
+- Outcome: done
+- What changed:
+  - **Feature:** new feature F13 (the user asked for accounts). AGENTS.md no longer says "no authentication".
+  - **Backend:**
+    - `dev.streakly.account`: EmailAddress, PasswordRule, Account, AccountService, AccountUser, AuthController (`/api/auth/register|login|logout|me`).
+    - `dev.streakly.security.SecurityConfig`.
+    - Habits and check-ins scoped to the account.
+    - Flyway V2 (accounts, habits.account_id, ownerless habits deleted) and V3 (Spring Session tables).
+    - Session cookie settings in application.yml.
+  - **Frontend:** useAuth, the auth.global middleware, the authRedirect util, AuthForm, the /login and /signup pages, AccountMenu in the header, and 401 handling in useHabits.
+  - **Harness:**
+    - The e2e fixtures sign up a fresh account per test.
+    - smoke.sh checks /login and the 401.
+    - docs/deploy.md says not to roll the API back past F13.
+- Tests added:
+  - **Backend:** AuthApiIT (real HTTP, cookie attributes, session row), OwnershipIT, MigrationV2IT, EmailAddressTest, PasswordRuleTest. SchemaIT, HabitApiIT and CheckInApiIT were updated.
+  - **Frontend:** authRedirect, problemStatus, AuthForm, AuthPages (login, sign-up, account menu), and the expired-session case on the habits page.
+  - **E2E:** auth.spec.ts (6 tests).
+- init.sh: PASSED
+- Evidence:
+  - init.sh: RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-12T15:32Z | c56c772 (the F13 working tree before its commit, 41f2009).
+  - GitHub: PR #3 CI 48992123557 pass; merged as 698fc0b; deploy 48992511680 success with the smoke test PASSED.
+  - Production: `curl .../api/habits?today=2026-01-01` -> 401. Sign-up cookie `Secure; HttpOnly; SameSite=Lax; Max-Age=2592000`. Logout -> 204, then /me -> 401.
+- Decisions made (and why):
+  - **One feature:** the API locking and the login UI can't land apart without breaking the gate.
+  - **Sessions in Postgres** (Spring Session JDBC) instead of JWTs: they survive redeploys, work across instances, can be revoked by logging out, and need no new secret.
+  - **CSRF off:** the cookie is SameSite=Lax and the browser only talks same-origin to Nuxt.
+  - **404 for another account's habit,** so habit ids don't leak.
+  - **The user's choices:** delete the ownerless habits, and keep the scope to sign up, log in and log out.
+- Mistakes: the first planted "open API" change used a `sed` pattern that didn't match the formatted file, so that run tested unchanged code. Caught by checking the match count and redone properly. My first production logout curl got 411 because a bare `-X POST` sends no Content-Length; browsers send one, and it gave 204 with the header.
+- Next: none in feature-list.json. Candidates are under "Open issues" in session-handoff.md.
