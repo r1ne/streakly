@@ -134,6 +134,12 @@ Rolling back code does **not** roll back the database. Flyway migrations only go
 older revision starts against the newer schema. Keep migrations backward-compatible (add
 columns and tables; drop them only in a later release) so any recent revision can still run.
 
+**Exception: accounts (F13).** Migration V2 deleted every habit that existed before accounts and
+made `habits.account_id` required. An API revision from before F13 can't create habits against
+that schema (its inserts have no `account_id`), so **don't roll the API back past F13**: fix
+forward instead. Rolling back the web service alone is safe as long as the API stays on F13 or
+later, though a pre-F13 web revision has no login page.
+
 ## Cloud SQL: stop and start
 
 The Cloud Run services cost nothing while idle, but the Cloud SQL instance bills for as long as

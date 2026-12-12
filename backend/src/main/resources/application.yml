@@ -4,7 +4,7 @@ spring:
   datasource:
     hikari:
       # db-f1-micro allows ~25 connections; two Cloud Run instances at Hikari's default
-      # of 10 each (plus Flyway) would get close. Five is plenty for a single user.
+      # of 10 each (plus Flyway) would get close. Five is plenty for a small app.
       maximum-pool-size: 5
   # No datasource URL here: containers and Cloud Run supply SPRING_DATASOURCE_URL,
   # _USERNAME and _PASSWORD; ./mvnw spring-boot:run uses application-local.yml.
@@ -13,10 +13,26 @@ spring:
       # Flyway owns the schema; Hibernate only checks that the entities match it.
       ddl-auto: validate
     open-in-view: false
+  session:
+    jdbc:
+      # Flyway creates the session tables (V3); Spring Session must not.
+      initialize-schema: never
 
 server:
   # Cloud Run injects PORT; locally the API runs on 8080.
   port: ${PORT:8080}
+  # Cloud Run terminates TLS and sends X-Forwarded-Proto: https. Trusting it makes
+  # request.isSecure() true there, so the session cookie gets the Secure flag.
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      # Stay logged in for 30 days of inactivity, across browser restarts.
+      timeout: 30d
+      cookie:
+        name: SESSION
+        http-only: true
+        same-site: lax
+        max-age: 30d
 
 management:
   endpoints:

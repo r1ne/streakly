@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,18 +26,62 @@ class SchemaIT {
 
   @Autowired JdbcTemplate jdbc;
 
+  private long account;
+
+  @BeforeEach
+  void createAccount() {
+    account = insertAccount("owner@example.test");
+  }
+
   @AfterEach
   void cleanUp() {
-    jdbc.update("delete from habits"); // check_ins go with them (cascade)
+    jdbc.update("delete from accounts"); // habits and check_ins go with them (cascade)
   }
 
   @Test
-  void flywayAppliedV1() {
-    Integer applied =
+  void flywayAppliedEveryMigration() {
+    assertThat(
+            jdbc.queryForList(
+                "select version from flyway_schema_history where success order by installed_rank",
+                String.class))
+        .containsExactly("1", "2", "3");
+  }
+
+  @Test
+  void aHabitMustBelongToAnExistingAccount() {
+    assertThatThrownBy(() -> jdbc.update("insert into habits (name) values ('Read')"))
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(() ->
+            jdbc.update("insert into habits (name, account_id) values ('Read', ?)", Long.MAX_VALUE))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void deletingAnAccountDeletesItsHabitsAndCheckInsOnly() {
+    long other = insertAccount("other@example.test");
+    long mine = insertHabit("Read");
+    long theirs =
         jdbc.queryForObject(
-            "select count(*) from flyway_schema_history where version = '1' and success",
-            Integer.class);
-    assertThat(applied).isEqualTo(1);
+            "insert into habits (name, account_id) values ('Run', ?) returning id",
+            Long.class,
+            other);
+    insertCheckIn(mine, DAY);
+    insertCheckIn(theirs, DAY);
+
+    jdbc.update("delete from accounts where id = ?", account);
+
+    assertThat(jdbc.queryForObject("select count(*) from habits where id = ?", Integer.class, mine))
+        .isZero();
+    assertThat(checkInCount(mine)).isZero();
+    assertThat(checkInCount(theirs)).isEqualTo(1);
+  }
+
+  @Test
+  void emailsAreUniqueAndStoredInLowerCase() {
+    assertThatThrownBy(() -> insertAccount("owner@example.test"))
+        .isInstanceOf(DuplicateKeyException.class);
+    assertThatThrownBy(() -> insertAccount("Mixed@Example.test"))
+        .isInstanceOf(DataIntegrityViolationException.class);
   }
 
   @Test
@@ -93,9 +138,19 @@ class SchemaIT {
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
+  private long insertAccount(String email) {
+    return jdbc.queryForObject(
+        "insert into accounts (email, password_hash) values (?, '{bcrypt}x') returning id",
+        Long.class,
+        email);
+  }
+
   private long insertHabit(String name) {
     return jdbc.queryForObject(
-        "insert into habits (name) values (?) returning id", Long.class, name);
+        "insert into habits (name, account_id) values (?, ?) returning id",
+        Long.class,
+        name,
+        account);
   }
 
   private void insertCheckIn(long habitId, LocalDate day) {

@@ -22,22 +22,23 @@ public class CheckInService {
   }
 
   /** Ticks the habit off for {@code day}. Doing it twice is fine. */
-  public void checkIn(long habitId, LocalDate day) {
+  public void checkIn(long accountId, long habitId, LocalDate day) {
     if (futureDayRule.isTooFarAhead(day)) {
       throw new FutureDayException(day);
     }
-    requireHabit(habitId);
+    requireOwnHabit(accountId, habitId);
     checkIns.insertIfAbsent(habitId, day);
   }
 
   /** Unticks {@code day}. Unticking a day that isn't ticked is fine. */
-  public void undo(long habitId, LocalDate day) {
-    requireHabit(habitId);
+  public void undo(long accountId, long habitId, LocalDate day) {
+    requireOwnHabit(accountId, habitId);
     checkIns.deleteByHabitIdAndDay(habitId, day);
   }
 
-  private void requireHabit(long habitId) {
-    if (!habits.existsById(habitId)) {
+  /** Another account's habit is "not found", exactly like a missing one. */
+  private void requireOwnHabit(long accountId, long habitId) {
+    if (!habits.existsByIdAndAccountId(habitId, accountId)) {
       throw new HabitNotFoundException(habitId);
     }
   }

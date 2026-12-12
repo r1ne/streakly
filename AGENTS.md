@@ -3,7 +3,8 @@
 Streakly is a small habit tracker. You create habits, tick them off each day and
 see your streaks. It exists to practise harness engineering across the full stack:
 frontend, backend, database, QA and deployment to Google Cloud. Keep it small.
-Breadth over features. Single user, no authentication (out of scope).
+Breadth over features. Accounts are email + password (F13); each account sees only its own
+habits. No email is ever sent, so there is no verification or password reset (out of scope).
 
 ## Stack
 
@@ -104,15 +105,23 @@ docker compose --profile app up -d --wait      # full stack in containers (web o
 
 ## Data model
 
-- `habits`: `id` bigserial pk, `name` varchar(60) not null, `created_at` timestamptz default now().
+- `accounts`: `id` bigserial pk, `email` varchar(254) not null **unique**, stored trimmed and lower-cased,
+  `password_hash` varchar(100) not null (`{bcrypt}…`, never the password), `created_at` timestamptz default now().
+- `habits`: `id` bigserial pk, `account_id` fk → accounts on delete cascade, not null,
+  `name` varchar(60) not null, `created_at` timestamptz default now().
 - `check_ins`: `id` bigserial pk, `habit_id` fk → habits on delete cascade, `day` date not null,
   `created_at` timestamptz default now(), **unique (habit_id, day)**.
+- `spring_session`, `spring_session_attributes`: login sessions, Spring Session's own schema (V3).
 
 ## API contract
 
 | Method | Path                                   | Result                                                             |
 |--------|----------------------------------------|--------------------------------------------------------------------|
 | GET    | `/actuator/health`                     | 200 `{"status":"UP", ...}`; includes db once F05 is done          |
+| POST   | `/api/auth/register`                   | 201 `{id, email}` and a session; 400 invalid email or password; 409 email taken |
+| POST   | `/api/auth/login`                      | 200 `{id, email}` and a new session; 401 wrong password or unknown email (same message) |
+| POST   | `/api/auth/logout`                     | 204; ends the session (fine without one)                           |
+| GET    | `/api/auth/me`                         | 200 `{id, email}`; 401 without a session                          |
 | GET    | `/api/habits?today=YYYY-MM-DD`         | 200 list, oldest first: `{id, name, createdAt, currentStreak, longestStreak, last7Days:[{day, done}]}` |
 | POST   | `/api/habits`                          | 201 `{id, name, createdAt}`; 400 if name blank or > 60 chars       |
 | PATCH  | `/api/habits/{id}`                     | 200 renamed habit; 400 invalid; 404 missing                        |
@@ -121,6 +130,13 @@ docker compose --profile app up -d --wait      # full stack in containers (web o
 | DELETE | `/api/habits/{id}/check-ins/{day}`     | 204, idempotent; 404 unknown habit                                 |
 
 Errors use Spring's `ProblemDetail` (RFC 9457) JSON.
+
+**Accounts and sessions:** every `/api/habits/**` call needs a session and answers 401 without
+one. The session is the HttpOnly, SameSite=Lax `SESSION` cookie (30 days, Secure on HTTPS),
+stored in Postgres by Spring Session; the Nuxt proxy passes it through, so it belongs to the web
+origin. Habits are always scoped to the logged-in account: another account's habit answers
+**404**, exactly like a missing one. Emails are compared trimmed and lower-cased. Passwords are
+8+ characters and at most 72 UTF-8 bytes (bcrypt's limit), with no composition rules.
 
 **Future check:** a `day` is "in the future" if it is later than the server's UTC date
 plus one day. That slack lets clients in any time zone tick off their own "today".

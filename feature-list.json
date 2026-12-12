@@ -287,6 +287,32 @@
       ],
       "notes": "Repo r1ne/streakly made public by the user so branch protection works on a free account (main requires the 'init.sh gate' check, enforce_admins on, no force pushes or deletions). .github/actions/gate is the one CI gate (Temurin 25, Node 24, caches, playwright install --with-deps chromium, ./init.sh, report artifact on failure). ci.yml: pull_request to main. deploy.yml: push to main (paths-ignore **.md, feature-list.json, .claude/**), one job so the tested images are the shipped images: gate -> WIF auth as github-deployer@ -> push :<full SHA> -> deploy api (env-vars file, --set-secrets) -> deploy web -> scripts/smoke.sh. init.sh made executable in git (was 100644). Every change to main now goes through a PR.",
       "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-11T18:56Z | 5fc677b (verification). gh run list --workflow ci.yml ... -> success; gh run list --workflow deploy.yml ... -> success. PR r1ne/streakly#1: CI run 48848843828 success (~4.5 min); planted failing Vitest assertion -> run 48849879704 failure, PR mergeStateStatus BLOCKED, gh pr merge refused ('the base branch policy prohibits the merge'); revert -> run 48850605114 success; squash-merged as 5fc677b. Deploy run 48851336538 success (~5 min): gate PASSED, images pushed as :5fc677bc91aa2a1aef1cb699dd9f5c3430ca9cf6, streakly-api-00004-cq7 and streakly-web-00003-4fw, smoke test PASSED (api health + db, web /api/health, 'Backend: up'). Prod: both services on the full-SHA tag, own service accounts, password only via secretKeyRef db-password. Auth: gh secret list empty, no key-file references in .github/. scripts/smoke.sh exits 1 against a wrong URL."
+    },
+    {
+      "id": "F13",
+      "title": "Accounts: sign up, log in, own habits",
+      "layer": "full-stack",
+      "depends_on": [
+        "F12"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Email + password accounts. Spring Security with bcrypt and Spring Session JDBC (sessions in Postgres, HttpOnly SameSite=Lax SESSION cookie, 30 days, Secure on HTTPS). /api/auth/{register,login,logout,me}. Every habit belongs to one account; all /api/habits/** calls need a session. Nuxt: /login and /signup pages, a global auth middleware (SSR redirect), the account email and Log out in the header. Flyway V2 adds accounts and habits.account_id and deletes the ownerless habits (the user chose this); V3 adds the Spring Session tables. Out of scope: email verification, password reset, account deletion, password change.",
+      "acceptance": [
+        "Sign up with email and password creates an account and logs it in; invalid email, short password and a taken email are rejected with clear errors",
+        "Log in with correct credentials; a wrong password and an unknown email get the same generic error; log out ends the session",
+        "Passwords are stored only as bcrypt hashes",
+        "Every /api/habits/** endpoint answers 401 without a session; health stays public",
+        "Each account sees and changes only its own habits; another account's habit answers 404 to rename, delete and check-ins",
+        "Signed-out visitors are sent to /login (server render and browser); signed-in users skip /login and /signup",
+        "The session survives a page reload and an API restart (stored in Postgres)",
+        "Migration V2 removes ownerless habits and their check-ins"
+      ],
+      "verification": [
+        "./init.sh",
+        "curl -s -o /dev/null -w '%{http_code}' 'https://streakly-web-osfsbtkmyq-ew.a.run.app/api/habits?today=2026-01-01' | grep 401"
+      ],
+      "notes": ""
     }
   ]
 }

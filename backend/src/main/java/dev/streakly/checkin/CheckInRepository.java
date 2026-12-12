@@ -26,7 +26,9 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
   @Query("delete from CheckIn c where c.habitId = :habitId and c.day = :day")
   int deleteByHabitIdAndDay(@Param("habitId") long habitId, @Param("day") LocalDate day);
 
-  /** Every check-in of every habit in one query, for the habit list. */
-  @Query("select new dev.streakly.checkin.CheckInDay(c.habitId, c.day) from CheckIn c")
-  List<CheckInDay> findAllDays();
+  /** Every check-in of one account's habits in one query, for the habit list. */
+  @Query(
+      "select new dev.streakly.checkin.CheckInDay(c.habitId, c.day) from CheckIn c"
+          + " where c.habitId in (select h.id from Habit h where h.accountId = :accountId)")
+  List<CheckInDay> findAllDaysForAccount(@Param("accountId") long accountId);
 }

@@ -3,7 +3,10 @@
     <NuxtRouteAnnouncer />
     <header>
       <h1>Streakly</h1>
-      <BackendStatus />
+      <div class="header__end">
+        <AccountMenu />
+        <BackendStatus />
+      </div>
     </header>
     <NuxtPage />
   </main>
@@ -25,5 +28,12 @@ header {
 }
 h1 {
   margin: 0;
+}
+.header__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 </style>

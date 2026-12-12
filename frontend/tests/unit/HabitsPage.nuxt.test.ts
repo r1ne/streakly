@@ -11,6 +11,7 @@ const requestedTodays: string[] = []
 const checked = new Set<string>() // "habitId:day"
 let checkInGate: Promise<void> = Promise.resolve()
 let failCheckIns = false
+let sessionExpired = false
 
 function shiftDay(iso: string, delta: number) {
   const [y, m, d] = iso.split('-').map(Number)
@@ -37,6 +38,11 @@ registerEndpoint('/api/habits', {
   handler: (event) => {
     const today = String(getQuery(event).today)
     requestedTodays.push(today)
+    if (sessionExpired) {
+      setResponseStatus(event, 401)
+      setResponseHeader(event, 'content-type', 'application/problem+json')
+      return { type: 'about:blank', title: 'Not logged in', status: 401, detail: 'Log in to continue.' }
+    }
     return stored.map(h => withStreaks(h, today))
   },
 })
@@ -81,6 +87,8 @@ beforeEach(() => {
   checked.clear()
   checkInGate = Promise.resolve()
   failCheckIns = false
+  sessionExpired = false
+  useState('user').value = { id: 1, email: 'ann@example.test' }
   useState('today').value = '2026-12-10'
   stored = []
   requestedTodays.length = 0
@@ -118,6 +126,16 @@ describe('habits page', () => {
     expect(wrapper.get('[data-testid="habit-name"]').text()).toBe('Read')
     expect(wrapper.find('[data-testid="empty-state"]').exists()).toBe(false)
     expect(wrapper.element).toBe(pageRoot) // same mounted page, nothing reloaded
+  })
+
+  it('goes to the login page when the session has expired', async () => {
+    sessionExpired = true
+    await navigateTo('/')
+
+    await mountSuspended(IndexPage)
+
+    await vi.waitFor(() => expect(useRoute().path).toBe('/login'))
+    expect(useState('user').value).toBeNull()
   })
 
   it('sends today as a YYYY-MM-DD date', async () => {

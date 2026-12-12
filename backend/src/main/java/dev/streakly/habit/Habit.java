@@ -17,6 +17,10 @@ public class Habit {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
+  /** The owning account; a habit never changes hands. */
+  @Column(name = "account_id", nullable = false, updatable = false)
+  private Long accountId;
+
   @Column(nullable = false, length = HabitName.MAX_LENGTH)
   private String name;
 
@@ -25,7 +29,8 @@ public class Habit {
 
   protected Habit() {} // for JPA
 
-  public Habit(HabitName name) {
+  public Habit(long accountId, HabitName name) {
+    this.accountId = accountId;
     this.name = name.value();
     // Postgres stores microseconds; truncating here keeps the POST response equal to later reads.
     this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -37,6 +42,10 @@ public class Habit {
 
   public Long getId() {
     return id;
+  }
+
+  public Long getAccountId() {
+    return accountId;
   }
 
   public String getName() {

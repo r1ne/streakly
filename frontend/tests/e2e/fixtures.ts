@@ -1,26 +1,47 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test'
 
+export const PASSWORD = 'correct horse battery'
+
+/** A unique address per call, so tests never collide in the shared dev database. */
+export function uniqueEmail(): string {
+  return `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}@example.test`
+}
+
 interface HabitFixtures {
-  /** Unique name prefix for this test; habits starting with it are deleted afterwards. */
+  /** Sign up a fresh account before the test (default). auth.spec.ts turns this off. */
+  signedIn: boolean
+  /** The account the test runs as, or null when signedIn is false. */
+  account: { email: string } | null
+  /** Unique name prefix for this test's habits. */
   habitPrefix: string
   /** Fails the test on page errors, hydration mismatches and Vue warnings. */
   guardConsole: undefined
 }
 
 /**
- * The suite shares the local dev database, so tests never assume an empty list:
- * each one works only with habits named after its own unique prefix and removes them
- * when it finishes.
+ * Each test signs up its own account through the API, so it starts with an empty habit
+ * list and can't see or disturb other tests' data. page.request shares the browser's
+ * cookies, so the page is logged in too. (Accounts stay in the dev database; there is
+ * no "delete account" yet.)
  */
 export const test = base.extend<HabitFixtures>({
-  habitPrefix: async ({ request }, use, testInfo) => {
-    const prefix = `e2e ${testInfo.title.slice(0, 30)} ${Math.random().toString(36).slice(2, 8)}`
-    await use(prefix)
-    const list = await request.get('/api/habits', { params: { today: '2000-01-01' } })
-    const habits = (await list.json()) as { id: number, name: string }[]
-    for (const habit of habits.filter(h => h.name.startsWith(prefix))) {
-      await request.delete(`/api/habits/${habit.id}`)
+  signedIn: [true, { option: true }],
+
+  account: [async ({ page, signedIn }, use) => {
+    if (!signedIn) {
+      await use(null)
+      return
     }
+    const email = uniqueEmail()
+    const response = await page.request.post('/api/auth/register', { data: { email, password: PASSWORD } })
+    expect(response.status(), 'sign-up for the test account').toBe(201)
+    await use({ email })
+  }, { auto: true }],
+
+  // Playwright reads fixture dependencies from this destructuring, so it must exist even when empty.
+  // eslint-disable-next-line no-empty-pattern
+  habitPrefix: async ({}, use, testInfo) => {
+    await use(`e2e ${testInfo.title.slice(0, 30)} ${Math.random().toString(36).slice(2, 8)}`)
   },
 
   guardConsole: [async ({ page }, use) => {
@@ -42,6 +63,13 @@ export function rowFor(page: Page, name: string): Locator {
   return page.getByTestId('habit-row').filter({
     has: page.getByTestId('habit-name').getByText(name, { exact: true }),
   })
+}
+
+/** Fills in and submits the login or sign-up form on the current page. */
+export async function submitCredentials(page: Page, email: string, password: string) {
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByTestId('auth-form').getByRole('button').click()
 }
 
 export async function addHabit(page: Page, name: string) {

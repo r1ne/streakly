@@ -9,6 +9,7 @@ import type { Habit, HabitSummary } from '~/types/habit'
  */
 export async function useHabits() {
   const today = useState('today', () => toLocalIsoDate())
+  const { handleUnauthorized } = useAuth()
 
   const { data, refresh, error } = await useFetch<HabitSummary[]>('/api/habits', {
     key: 'habits',
@@ -20,18 +21,34 @@ export async function useHabits() {
     today.value = toLocalIsoDate()
   })
 
+  // An expired session shows up as a 401 on any call: go to the login page.
+  watch(error, (e) => {
+    if (e) handleUnauthorized(e)
+  }, { immediate: true })
+
+  /** Runs an API call; a 401 also sends the visitor to /login. The error is rethrown either way. */
+  async function call<T>(request: () => Promise<T>): Promise<T> {
+    try {
+      return await request()
+    }
+    catch (e) {
+      await handleUnauthorized(e)
+      throw e
+    }
+  }
+
   async function create(name: string) {
-    await $fetch<Habit>('/api/habits', { method: 'POST', body: { name } })
+    await call(() => $fetch<Habit>('/api/habits', { method: 'POST', body: { name } }))
     await refresh()
   }
 
   async function rename(id: number, name: string) {
-    await $fetch<Habit>(`/api/habits/${id}`, { method: 'PATCH', body: { name } })
+    await call(() => $fetch<Habit>(`/api/habits/${id}`, { method: 'PATCH', body: { name } }))
     await refresh()
   }
 
   async function remove(id: number) {
-    await $fetch(`/api/habits/${id}`, { method: 'DELETE' })
+    await call(() => $fetch(`/api/habits/${id}`, { method: 'DELETE' }))
     await refresh()
   }
 
@@ -50,7 +67,7 @@ export async function useHabits() {
   async function toggleDay(id: number, day: string, done: boolean) {
     setDone(id, day, done)
     try {
-      await $fetch(`/api/habits/${id}/check-ins/${day}`, { method: done ? 'PUT' : 'DELETE' })
+      await call(() => $fetch(`/api/habits/${id}/check-ins/${day}`, { method: done ? 'PUT' : 'DELETE' }))
     }
     catch (error) {
       setDone(id, day, !done)
