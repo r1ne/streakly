@@ -17,8 +17,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import dev.streakly.TestAccounts;
 import dev.streakly.TestcontainersConfiguration;
+import dev.streakly.account.AccountService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -30,6 +33,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.context.WebApplicationContext;
 
 /** Every habits endpoint through the full Spring MVC stack against a real Postgres. */
 @SpringBootTest
@@ -40,12 +44,19 @@ class HabitApiIT {
   private static final String TODAY = "2026-12-10";
   private static final MediaType PROBLEM = MediaType.APPLICATION_PROBLEM_JSON;
 
-  @Autowired MockMvc mvc;
+  @Autowired WebApplicationContext context;
+  @Autowired AccountService accounts;
+  MockMvc mvc;
   @Autowired JdbcTemplate jdbc;
+
+  @BeforeEach
+  void logInAsANewAccount() {
+    mvc = TestAccounts.mvcAs(context, TestAccounts.create(accounts, "owner@example.test"));
+  }
 
   @AfterEach
   void cleanUp() {
-    jdbc.update("delete from habits");
+    jdbc.update("delete from accounts"); // habits and check-ins go with them
   }
 
   // ---- POST /api/habits ----

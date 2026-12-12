@@ -1,9 +1,11 @@
 package dev.streakly.checkin;
 
+import dev.streakly.account.AccountUser;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -23,15 +25,19 @@ class CheckInController {
 
   @PutMapping
   ResponseEntity<Void> checkIn(
-      @PathVariable long habitId, @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate day) {
-    service.checkIn(habitId, day);
+      @AuthenticationPrincipal AccountUser user,
+      @PathVariable long habitId,
+      @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate day) {
+    service.checkIn(user.id(), habitId, day);
     return ResponseEntity.noContent().build();
   }
 
   @DeleteMapping
   ResponseEntity<Void> undo(
-      @PathVariable long habitId, @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate day) {
-    service.undo(habitId, day);
+      @AuthenticationPrincipal AccountUser user,
+      @PathVariable long habitId,
+      @PathVariable @DateTimeFormat(iso = ISO.DATE) LocalDate day) {
+    service.undo(user.id(), habitId, day);
     return ResponseEntity.noContent().build();
   }
 }

@@ -14,3 +14,13 @@ export function problemMessage(error: unknown, fallback = 'Something went wrong.
   }
   return fallback
 }
+
+/** The HTTP status of a failed API call ($fetch / useFetch error), if it has one. */
+export function problemStatus(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null) return undefined
+  const { statusCode, status, data } = error as { statusCode?: unknown, status?: unknown, data?: unknown }
+  for (const candidate of [statusCode, status, (data as { status?: unknown } | null | undefined)?.status]) {
+    if (typeof candidate === 'number') return candidate
+  }
+  return undefined
+}

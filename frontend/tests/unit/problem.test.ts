@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { problemMessage } from '../../app/utils/problem'
+import { problemMessage, problemStatus } from '../../app/utils/problem'
 
 describe('problemMessage', () => {
   it('returns the ProblemDetail detail of a failed fetch', () => {
@@ -22,5 +22,22 @@ describe('problemMessage', () => {
 
   it('has a generic default fallback', () => {
     expect(problemMessage(null)).toMatch(/something went wrong/i)
+  })
+})
+
+describe('problemStatus', () => {
+  it('reads the status of a $fetch error', () => {
+    expect(problemStatus({ statusCode: 401, data: { status: 401 } })).toBe(401)
+    expect(problemStatus({ status: 409 })).toBe(409)
+  })
+
+  it('falls back to the ProblemDetail status in the body', () => {
+    expect(problemStatus({ data: { status: 404, detail: 'Habit 1 does not exist.' } })).toBe(404)
+  })
+
+  it('is undefined for errors without a status', () => {
+    expect(problemStatus(new Error('network'))).toBeUndefined()
+    expect(problemStatus(null)).toBeUndefined()
+    expect(problemStatus('boom')).toBeUndefined()
   })
 })

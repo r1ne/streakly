@@ -1,5 +1,6 @@
 package dev.streakly.habit;
 
+import dev.streakly.account.AccountUser;
 import dev.streakly.habit.HabitDtos.HabitRequest;
 import dev.streakly.habit.HabitDtos.HabitResponse;
 import dev.streakly.habit.HabitDtos.HabitSummary;
@@ -9,6 +10,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -30,26 +32,32 @@ class HabitController {
   }
 
   @PostMapping
-  ResponseEntity<HabitResponse> create(@RequestBody HabitRequest request) {
-    Habit habit = service.create(request.name());
+  ResponseEntity<HabitResponse> create(
+      @AuthenticationPrincipal AccountUser user, @RequestBody HabitRequest request) {
+    Habit habit = service.create(user.id(), request.name());
     return ResponseEntity.created(URI.create("/api/habits/" + habit.getId()))
         .body(HabitResponse.from(habit));
   }
 
   /** {@code today} is the client's local date, YYYY-MM-DD; it is never converted. */
   @GetMapping
-  List<HabitSummary> list(@RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate today) {
-    return service.list(today);
+  List<HabitSummary> list(
+      @AuthenticationPrincipal AccountUser user,
+      @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate today) {
+    return service.list(user.id(), today);
   }
 
   @PatchMapping("/{id}")
-  HabitResponse rename(@PathVariable long id, @RequestBody HabitRequest request) {
-    return HabitResponse.from(service.rename(id, request.name()));
+  HabitResponse rename(
+      @AuthenticationPrincipal AccountUser user,
+      @PathVariable long id,
+      @RequestBody HabitRequest request) {
+    return HabitResponse.from(service.rename(user.id(), id, request.name()));
   }
 
   @DeleteMapping("/{id}")
-  ResponseEntity<Void> delete(@PathVariable long id) {
-    service.delete(id);
+  ResponseEntity<Void> delete(@AuthenticationPrincipal AccountUser user, @PathVariable long id) {
+    service.delete(user.id(), id);
     return ResponseEntity.noContent().build();
   }
 }

@@ -28,19 +28,19 @@ public class HabitService {
     this.checkIns = checkIns;
   }
 
-  public Habit create(String rawName) {
-    return habits.save(new Habit(HabitName.of(rawName)));
+  public Habit create(long accountId, String rawName) {
+    return habits.save(new Habit(accountId, HabitName.of(rawName)));
   }
 
   /**
-   * Oldest first, with streaks relative to the client's {@code today}. Two queries whatever the
-   * number of habits: all habits, then all check-ins.
+   * The account's habits oldest first, with streaks relative to the client's {@code today}. Two
+   * queries whatever the number of habits: the habits, then their check-ins.
    */
   @Transactional(readOnly = true)
-  public List<HabitSummary> list(LocalDate today) {
-    List<Habit> all = habits.findAllByOrderByCreatedAtAscIdAsc();
+  public List<HabitSummary> list(long accountId, LocalDate today) {
+    List<Habit> all = habits.findAllByAccountIdOrderByCreatedAtAscIdAsc(accountId);
     Map<Long, List<LocalDate>> daysByHabit =
-        checkIns.findAllDays().stream()
+        checkIns.findAllDaysForAccount(accountId).stream()
             .collect(groupingBy(CheckInDay::habitId, mapping(CheckInDay::day, toList())));
     return all.stream()
         .map(h -> summarise(h, daysByHabit.getOrDefault(h.getId(), List.of()), today))
@@ -60,15 +60,21 @@ public class HabitService {
         last7Days);
   }
 
-  public Habit rename(long id, String rawName) {
+  public Habit rename(long accountId, long id, String rawName) {
     HabitName name = HabitName.of(rawName);
-    Habit habit = habits.findById(id).orElseThrow(() -> new HabitNotFoundException(id));
+    Habit habit = owned(accountId, id);
     habit.rename(name);
     return habit;
   }
 
-  public void delete(long id) {
-    Habit habit = habits.findById(id).orElseThrow(() -> new HabitNotFoundException(id));
-    habits.delete(habit); // check-ins go with it (on delete cascade)
+  public void delete(long accountId, long id) {
+    habits.delete(owned(accountId, id)); // check-ins go with it (on delete cascade)
+  }
+
+  /** Another account's habit is "not found", exactly like a missing one. */
+  private Habit owned(long accountId, long id) {
+    return habits
+        .findByIdAndAccountId(id, accountId)
+        .orElseThrow(() -> new HabitNotFoundException(id));
   }
 }
