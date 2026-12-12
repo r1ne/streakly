@@ -295,7 +295,7 @@
       "depends_on": [
         "F12"
       ],
-      "status": "todo",
+      "status": "done",
       "requires_human": false,
       "description": "Email + password accounts. Spring Security with bcrypt and Spring Session JDBC (sessions in Postgres, HttpOnly SameSite=Lax SESSION cookie, 30 days, Secure on HTTPS). /api/auth/{register,login,logout,me}. Every habit belongs to one account; all /api/habits/** calls need a session. Nuxt: /login and /signup pages, a global auth middleware (SSR redirect), the account email and Log out in the header. Flyway V2 adds accounts and habits.account_id and deletes the ownerless habits (the user chose this); V3 adds the Spring Session tables. Out of scope: email verification, password reset, account deletion, password change.",
       "acceptance": [
@@ -312,7 +312,8 @@
         "./init.sh",
         "curl -s -o /dev/null -w '%{http_code}' 'https://streakly-web-osfsbtkmyq-ew.a.run.app/api/habits?today=2026-01-01' | grep 401"
       ],
-      "notes": ""
+      "notes": "Spring Security 7.1 + Spring Session JDBC 4.1 (sessions in Postgres, V3 copies Spring Session's schema-postgresql.sql; initialize-schema: never). CSRF off by design: SameSite=Lax cookie, same-origin proxy, no CORS. forward-headers-strategy: framework so the cookie is Secure behind Cloud Run. Unknown email and wrong password give the same 401. Another account's habit answers 404. Nuxt: useAuth (useRequestFetch forwards the cookie in SSR), auth.global middleware with a pure authRedirect rule, AuthForm, /login, /signup, AccountMenu; a 401 on any habits call goes to /login. E2E tests each sign up a fresh account (they pile up in the local dev DB). V2 deleted the one ownerless production habit (the user chose this). Don't roll the API back past F13 (docs/deploy.md). Production POSTs need a Content-Length header (Google's front end answers 411 without one); browsers send it.",
+      "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-12T15:32Z | c56c772 (working tree with the F13 change, committed as 41f2009). CI on PR r1ne/streakly#3: run 48992123557 init.sh gate pass (3m7s); squash-merged as 698fc0b. Deploy run 48992511680 success: smoke test PASSED (api health, api database, web health, web login page, habits need a login), streakly-api-00005-rrq and streakly-web-00004-64n on :698fc0becb5ac8dcc5df8f74232d998fc4b50b3a. Verification: curl ... /api/habits?today=2026-01-01 | grep 401 -> 401. Prod sign-up -> 201, Set-Cookie: SESSION=...; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax; wrong password -> 401 \"Email or password is incorrect.\"; logout -> 204 with SESSION=; Max-Age=0, then /me -> 401. Tests: backend 55 unit + 74 IT (AuthApiIT, OwnershipIT, MigrationV2IT, EmailAddressTest, PasswordRuleTest), Vitest 66, Playwright 12. Planted failures each caught: list ignores owner, rename/delete ignore owner (OwnershipIT), /api/habits/** permitted (7 OwnershipIT errors), middleware without redirect (3 auth.spec failures)."
     }
   ]
 }
