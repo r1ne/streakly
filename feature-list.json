@@ -314,6 +314,81 @@
       ],
       "notes": "Spring Security 7.1 + Spring Session JDBC 4.1 (sessions in Postgres, V3 copies Spring Session's schema-postgresql.sql; initialize-schema: never). CSRF off by design: SameSite=Lax cookie, same-origin proxy, no CORS. forward-headers-strategy: framework so the cookie is Secure behind Cloud Run. Unknown email and wrong password give the same 401. Another account's habit answers 404. Nuxt: useAuth (useRequestFetch forwards the cookie in SSR), auth.global middleware with a pure authRedirect rule, AuthForm, /login, /signup, AccountMenu; a 401 on any habits call goes to /login. E2E tests each sign up a fresh account (they pile up in the local dev DB). V2 deleted the one ownerless production habit (the user chose this). Don't roll the API back past F13 (docs/deploy.md). Production POSTs need a Content-Length header (Google's front end answers 411 without one); browsers send it.",
       "evidence": "./init.sh -> RESULT: PASSED | ran: harness toolchain backend frontend images e2e | not built yet: none | 2026-12-12T15:32Z | c56c772 (working tree with the F13 change, committed as 41f2009). CI on PR r1ne/streakly#3: run 48992123557 init.sh gate pass (3m7s); squash-merged as 698fc0b. Deploy run 48992511680 success: smoke test PASSED (api health, api database, web health, web login page, habits need a login), streakly-api-00005-rrq and streakly-web-00004-64n on :698fc0becb5ac8dcc5df8f74232d998fc4b50b3a. Verification: curl ... /api/habits?today=2026-01-01 | grep 401 -> 401. Prod sign-up -> 201, Set-Cookie: SESSION=...; Max-Age=2592000; Path=/; Secure; HttpOnly; SameSite=Lax; wrong password -> 401 \"Email or password is incorrect.\"; logout -> 204 with SESSION=; Max-Age=0, then /me -> 401. Tests: backend 55 unit + 74 IT (AuthApiIT, OwnershipIT, MigrationV2IT, EmailAddressTest, PasswordRuleTest), Vitest 66, Playwright 12. Planted failures each caught: list ignores owner, rename/delete ignore owner (OwnershipIT), /api/habits/** permitted (7 OwnershipIT errors), middleware without redirect (3 auth.spec failures)."
+    },
+    {
+      "id": "F14",
+      "title": "Login rate limiting",
+      "layer": "backend+database",
+      "depends_on": [
+        "F13"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Limit failed logins so passwords can't be guessed as fast as the API answers. Failed attempts are recorded in Postgres (Flyway V4, e.g. a login_failures table), so the limit holds across Cloud Run instances and restarts. Per email: after 5 failures in 15 minutes, POST /api/auth/login answers 429 for that email until the window has passed, even with the correct password. Per client IP: after 20 failures in 15 minutes, 429 for any email from that IP. The rule is a plain service with an injected Clock and unit tests; the controller stays thin.",
+      "acceptance": [
+        "The 6th login for one email within 15 minutes after 5 failures answers 429 ProblemDetail with a Retry-After header, even when the password is right",
+        "Once the window has passed (Clock moved in a test), a correct password logs in again",
+        "A successful login clears that email's failure count",
+        "Unknown emails are limited exactly like known ones, so 429 never reveals whether an account exists",
+        "Emails are counted trimmed and lower-cased, so case or spaces don't give an attacker extra tries",
+        "The per-IP limit uses a client address that can't be forged: a test that sends a made-up X-Forwarded-For value still gets limited",
+        "Failure rows older than the window are deleted, so the table can't grow without bound",
+        "The login page shows the 429 detail (e.g. 'Too many attempts. Try again in 15 minutes.') next to the form",
+        "AGENTS.md API contract lists 429 for POST /api/auth/login"
+      ],
+      "verification": [
+        "./init.sh",
+        "for i in 1 2 3 4 5 6; do curl -s -o /dev/null -w '%{http_code}\\n' -H 'Content-Type: application/json' -d '{\"email\":\"ratelimit-check@example.test\",\"password\":\"wrong-password\"}' https://streakly-web-osfsbtkmyq-ew.a.run.app/api/auth/login; done | tail -1 | grep 429"
+      ],
+      "notes": "Client IP: the request path is browser -> Google front end -> Nuxt -> Google front end -> API. Google appends the real client IP to X-Forwarded-For, so the leftmost value is whatever the client sent; work out which entry is trustworthy in this real chain (check prod logs) rather than trusting Spring's default. Accepted trade-off: anyone can lock an email out for 15 minutes by failing on purpose; no CAPTCHA (out of scope). Registration is not limited here. The prod verification uses an email that doesn't exist, so it creates nothing; it ships through the normal PR and deploy."
+    },
+    {
+      "id": "F15",
+      "title": "Account settings: change password, delete account",
+      "layer": "full-stack",
+      "depends_on": [
+        "F14"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Signed-in users can change their password and delete their account, both confirmed with the current password. API: PUT /api/account/password {currentPassword, newPassword} -> 204; DELETE /api/account {password} -> 204, ends the session and removes the account, its habits and check-ins by cascade. A wrong current password answers 403 ProblemDetail (not 401, which the frontend treats as signed out) and counts as a failed login for F14's limiter. Nuxt: an /account page linked from AccountMenu with both forms; delete asks for confirmation inside the page. E2E tests delete the accounts they create.",
+      "acceptance": [
+        "Changing the password with the right current password answers 204; the old password then fails to log in and the new one works",
+        "A wrong current password answers 403; an invalid new password answers 400 with the PasswordRule message",
+        "Changing the password ends the account's other sessions and keeps the current one",
+        "Deleting the account answers 204, ends all its sessions, and removes its habits and check-ins; logging in with it afterwards answers 401",
+        "Another account's habits are untouched by a delete (integration test)",
+        "Wrong current passwords count toward F14's per-email limit",
+        "The /account page needs a session (signed-out visitors go to /login), shows API errors next to the right form and confirms deletion inside the page (no window.confirm)",
+        "Every Playwright test deletes the account it signed up, so e2e accounts stop piling up locally",
+        "AGENTS.md API contract lists both endpoints"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": "Ending other sessions: Spring Session JDBC indexes sessions by principal name (FindByIndexNameSessionRepository). Delete the account's sessions explicitly, since spring_session rows have no foreign key to accounts. Password reset by email stays out of scope (no email is ever sent)."
+    },
+    {
+      "id": "F16",
+      "title": "Proxy timeout",
+      "layer": "frontend+devops",
+      "depends_on": [
+        "F12"
+      ],
+      "status": "todo",
+      "requires_human": false,
+      "description": "Give the Nuxt /api/** proxy a timeout so a hung or unreachable API fails fast instead of holding the request. runtimeConfig.apiTimeoutMs (env NUXT_API_TIMEOUT_MS). When the API doesn't start answering in time, the proxy answers 504 problem+json 'The API did not answer in time.'; connection failures keep answering 502. The default must be longer than a cold start of streakly-api on Cloud Run (about 16 s with min instances 0), so production keeps working after scaling to zero; docker-compose sets a short value because web only starts once api is healthy.",
+      "acceptance": [
+        "A Vitest test with a stub upstream that never answers gets 504 problem+json after the configured timeout",
+        "A refused connection still gets 502 problem+json",
+        "The default timeout is 30 s, configurable through NUXT_API_TIMEOUT_MS; docker-compose sets 3000",
+        "With the local api container stopped, /api/health answers within 4 s (was ~10 s)",
+        "A normal request and a cold-start request in production still succeed (smoke test after deploy)"
+      ],
+      "verification": [
+        "./init.sh"
+      ],
+      "notes": "proxyRequest takes fetchOptions, so an AbortSignal.timeout() can be passed; distinguish the abort from other errors to choose 504 vs 502. The timeout should cover waiting for the response to start, not cut off a slow body. The ~10 s local delay comes from Docker DNS taking ~4 s to fail each lookup of 'api' (session-handoff.md)."
     }
   ]
 }

@@ -22,14 +22,15 @@ Last updated: 2026-12-12 (session 15, F13 accounts done; all features done)
 - **Cloud SQL `streakly-db` is running** (the user restarted it on 2026-12-12). It bills while it runs. The app and deploys need it running; stop it with `--activation-policy=NEVER` (see docs/deploy.md).
 
 ## Next step
-- No feature is left in `feature-list.json`. New work starts by adding features there, with `acceptance` and `verification`.
-- **Candidates:**
-  - rate-limit login attempts
-  - account deletion (also lets e2e tests clean up)
-  - password change
-  - password reset with email (needs an email provider and a secret)
+- **Start F14 (login rate limiting).** F14–F16 were added to `feature-list.json` on 2026-12-13, in this order: F14 login rate limiting, F15 change password and delete account, F16 proxy timeout.
+- **Other candidates, not in the queue yet:**
   - make the API private behind an ID token
-  - a short timeout on the proxy
+  - security headers (CSP and others)
+  - dependency and image scanning in CI
+  - structured logs, an uptime alert and a budget alert
+  - mutation testing (PIT, Stryker)
+  - axe accessibility checks in Playwright
+  - password reset by email (out of scope while no email is sent)
 
 ## Files touched last session
 - **Backend:**
